@@ -14,6 +14,7 @@ import { cacheTtlMs, ClientMetadataFetcher, type ClientMetadataRefusal } from ".
 import { isAllowedRedirectUri } from "../src/client-policy.ts";
 import { base64UrlEncode } from "../src/encoding.ts";
 import { deriveCodeChallenge, isValidCodeChallenge, isValidCodeVerifier } from "../src/pkce.ts";
+import { readCapped } from "../src/read-capped.ts";
 import { CLIENT_ID, clock, HOSTED_REDIRECT, LOOPBACK_REDIRECT } from "./helpers.ts";
 
 const REFUSALS: readonly ClientMetadataRefusal[] = [
@@ -173,6 +174,33 @@ describe("property: base64UrlEncode", () => {
         },
       ),
       { numRuns: 500 },
+    );
+  });
+});
+
+describe("property: readCapped", () => {
+  it("never truncates: within the cap the body comes back whole, over it is refused", async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(fc.uint8Array()),
+        fc.nat({ max: 4096 }),
+        async (chunks, cap) => {
+          const total = chunks.reduce((n, c) => n + c.length, 0);
+          const stream = new ReadableStream<Uint8Array>({
+            start(controller) {
+              for (const chunk of chunks) controller.enqueue(chunk);
+              controller.close();
+            },
+          });
+          const result = await readCapped(stream, cap);
+          if (total <= cap) {
+            assert.equal(result.ok, true);
+            if (result.ok) assert.deepEqual(Buffer.from(result.bytes), Buffer.concat(chunks));
+          } else {
+            assert.deepEqual(result, { ok: false, reason: "too_large" });
+          }
+        },
+      ),
     );
   });
 });
