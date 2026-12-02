@@ -13,6 +13,7 @@ import fc from "fast-check";
 import { cacheTtlMs, ClientMetadataFetcher, type ClientMetadataRefusal } from "../src/client-metadata.ts";
 import { isAllowedRedirectUri } from "../src/client-policy.ts";
 import { base64UrlEncode } from "../src/encoding.ts";
+import { isPrivateOrReservedIpv4 } from "../src/ssrf.ts";
 import { deriveCodeChallenge, isValidCodeChallenge, isValidCodeVerifier } from "../src/pkce.ts";
 import { CLIENT_ID, clock, HOSTED_REDIRECT, LOOPBACK_REDIRECT } from "./helpers.ts";
 
@@ -172,6 +173,54 @@ describe("property: base64UrlEncode", () => {
           assert.equal(base64UrlEncode(view), base64UrlEncode(bytes));
         },
       ),
+      { numRuns: 500 },
+    );
+  });
+});
+
+describe("property: isPrivateOrReservedIpv4", () => {
+  const octet = () => fc.integer({ min: 0, max: 255 });
+  const ipv4 = (
+    a: fc.Arbitrary<number>,
+    b: fc.Arbitrary<number>,
+    c: fc.Arbitrary<number>,
+    d: fc.Arbitrary<number>,
+  ) => fc.tuple(a, b, c, d).map(([p, q, r, s]) => `${p}.${q}.${r}.${s}`);
+
+  // Every blocked range is read from isPrivateOrReservedIpv4 in src/ssrf.ts.
+  const blocked: readonly { range: string; address: fc.Arbitrary<string> }[] = [
+    { range: "0.0.0.0/8", address: ipv4(fc.constant(0), octet(), octet(), octet()) },
+    { range: "10.0.0.0/8", address: ipv4(fc.constant(10), octet(), octet(), octet()) },
+    { range: "127.0.0.0/8", address: ipv4(fc.constant(127), octet(), octet(), octet()) },
+    { range: "169.254.0.0/16", address: ipv4(fc.constant(169), fc.constant(254), octet(), octet()) },
+    { range: "172.16.0.0/12", address: ipv4(fc.constant(172), fc.integer({ min: 16, max: 31 }), octet(), octet()) },
+    { range: "192.168.0.0/16", address: ipv4(fc.constant(192), fc.constant(168), octet(), octet()) },
+    { range: "100.64.0.0/10", address: ipv4(fc.constant(100), fc.integer({ min: 64, max: 127 }), octet(), octet()) },
+    { range: "192.0.0.0/24", address: ipv4(fc.constant(192), fc.constant(0), fc.constant(0), octet()) },
+    { range: "192.0.2.0/24", address: ipv4(fc.constant(192), fc.constant(0), fc.constant(2), octet()) },
+    { range: "198.18.0.0/15", address: ipv4(fc.constant(198), fc.integer({ min: 18, max: 19 }), octet(), octet()) },
+    { range: "198.51.100.0/24", address: ipv4(fc.constant(198), fc.constant(51), fc.constant(100), octet()) },
+    { range: "192.88.99.0/24", address: ipv4(fc.constant(192), fc.constant(88), fc.constant(99), octet()) },
+    { range: "203.0.113.0/24", address: ipv4(fc.constant(203), fc.constant(0), fc.constant(113), octet()) },
+    { range: "224.0.0.0/4", address: ipv4(fc.integer({ min: 224, max: 255 }), octet(), octet(), octet()) },
+  ];
+
+  for (const { range, address } of blocked) {
+    it(`returns true for every address in ${range}`, () => {
+      fc.assert(
+        fc.property(address, (ip) => {
+          assert.equal(isPrivateOrReservedIpv4(ip), true, ip);
+        }),
+        { numRuns: 500 },
+      );
+    });
+  }
+
+  it("returns false for every address in the public range 8.0.0.0/8", () => {
+    fc.assert(
+      fc.property(ipv4(fc.constant(8), octet(), octet(), octet()), (ip) => {
+        assert.equal(isPrivateOrReservedIpv4(ip), false, ip);
+      }),
       { numRuns: 500 },
     );
   });
