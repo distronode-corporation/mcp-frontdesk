@@ -13,5 +13,8 @@ reviews:
   path_instructions:
     - path: "**/package.json"
       instructions: >-
-        A new dependency needs a reason, an exact or caret pin consistent with
-        the lockfile, an Apache-2.0-compatible licence and no install script.
+        A new runtime dependency is pinned exactly and its reason is written
+        in DECISIONS.md (CONTRIBUTING.md: runtime dependencies are pinned
+        exactly). A new dev dependency needs a reason and a pin consistent with
+        the lockfile. Every new dependency needs an Apache-2.0-compatible
+        licence and no install script.
