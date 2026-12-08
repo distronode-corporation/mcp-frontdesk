@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: Distronode Corporation
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# Thin repository layer over the organization's central CodeRabbit config
+# (distronode-corporation/coderabbit). `inheritance: true` merges that file
+# underneath this one, and having a file of its own makes CodeRabbit read this
+# repository's CONTRIBUTING.md as code guidelines instead of the central
+# repository's. Keep this file to what is specific to this repository.
+inheritance: true
+reviews:
+  path_instructions:
+    - path: "**/package.json"
+      instructions: >-
+        A new runtime dependency is pinned exactly and its reason is written
+        in DECISIONS.md (CONTRIBUTING.md: runtime dependencies are pinned
+        exactly). A new dev dependency needs a reason and a pin consistent with
+        the lockfile. Every new dependency needs an Apache-2.0-compatible
+        licence and no install script.
