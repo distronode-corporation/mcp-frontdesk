@@ -1,6 +1,7 @@
 # mcp-frontdesk
 
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16702/badge)](https://www.bestpractices.dev/projects/16702)
+[![OpenSSF Baseline](https://www.bestpractices.dev/projects/16702/baseline)](https://www.bestpractices.dev/projects/16702)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/distronode-corporation/mcp-frontdesk/badge)](https://scorecard.dev/viewer/?uri=github.com/distronode-corporation/mcp-frontdesk)
 [![npm](https://img.shields.io/npm/v/mcp-frontdesk)](https://www.npmjs.com/package/mcp-frontdesk)
 [![License: Apache-2.0](https://img.shields.io/github/license/distronode-corporation/mcp-frontdesk)](LICENSE)
