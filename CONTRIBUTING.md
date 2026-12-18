@@ -66,11 +66,30 @@ change pass; fix the code, or argue for changing the config in the pull request.
   real hosts, account ids, tokens or keys.
 - Security issues go through private vulnerability reporting (see `SECURITY.md`), not public issues.
 
+## Dependencies
+
+Dependencies are pinned exactly in `package.json` and locked in `package-lock.json` (and
+`examples/basic-server/package-lock.json` for the example), which CI installs with `npm ci`;
+[DECISIONS.md](DECISIONS.md#dependencies) says why each one is there. Dependabot proposes npm and
+GitHub Actions updates weekly, once a release is 14 days old. `supply-chain.yml` runs `npm audit`,
+OSV-Scanner and GitHub's dependency review. Choosing, pinning and tracking a dependency follows the
+organization's
+[dependency policy](https://github.com/distronode-corporation/.github/blob/main/GOVERNANCE.md#dependencies).
+
 ## Commits and pull requests
 
-There is no Developer Certificate of Origin sign-off requirement. By opening a pull
-request you agree that your contribution is licensed under the Apache License, Version
-2.0, as section 5 of that licence describes.
+By opening a pull request you agree that your contribution is licensed under the Apache License,
+Version 2.0, as section 5 of that licence describes.
+
+Every commit carries a [Developer Certificate of Origin](https://developercertificate.org/)
+sign-off: a `Signed-off-by:` line naming the commit's author, which `git commit -s` adds. It
+certifies that you wrote the change, or otherwise have the right to submit it under the project's
+licence. The `dco` check fails a pull request with a commit that lacks one; add it with
+`git commit --amend --no-edit -s` for the last commit, or `git rebase --signoff origin/main` for
+several, then `git push --force-with-lease`. Dependabot's commits in its own pull requests are
+exempt. The organization's
+[CONTRIBUTING.md](https://github.com/distronode-corporation/.github/blob/main/CONTRIBUTING.md#sign-off-developer-certificate-of-origin)
+has the details.
 
 Documentation moves with the code: a pull request that changes behaviour changes the README,
 `SPEC.md` or `SECURITY-MODEL.md` that describes it in the same pull request. A known mismatch
