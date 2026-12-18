@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- SECURITY.md states response times: an acknowledgement within 2 working days, an assessment
+  within 7 days, and for a confirmed vulnerability a fix or a mitigation within 30 days of the
+  report. Every commit in a pull request now carries a Developer Certificate of Origin
+  sign-off, checked by the `dco` workflow (CONTRIBUTING.md).
 - The README's check of a release against npm compares the files (`npm diff`) instead of the
   tarball's SHA-1, which differs between Node.js builds with a different zlib even when every file
   is the same. The README also says how to report a bug.

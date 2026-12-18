@@ -19,11 +19,14 @@ What was decided while building v0.1.0, and why.
 - **`jose`, pinned exactly, and nothing else at runtime.** It does the JWT work. `zod` was not added:
   the config and request checks are small and hand-written, and a schema library would be the
   package's largest dependency.
-- **Development: `typescript`, `@types/node`, `oxlint` and `c8`.** Tests use `node:test` and run the
-  TypeScript sources directly (Node 22.18 or later strips types). The published package is compiled
-  JavaScript with declarations, but `engines` still says `>=22.18`: that is the oldest Node the CI
-  runs the package on, and a range that names versions no test ever ran would be a claim nobody
-  checked.
+- **Development: `typescript`, `@types/node`, `oxlint`, `c8` and `fast-check`.** `fast-check`
+  generates the inputs for the property tests (`test/properties.test.ts`), which hold the parsers
+  that see untrusted input (the client metadata document, its `Cache-Control` header, the PKCE
+  challenge) to their rules over far more cases than hand-written ones. Tests use `node:test` and
+  run the TypeScript sources directly (Node 22.18 or later strips types). The published package is
+  compiled JavaScript with declarations, but `engines` still says `>=22.18`: that is the oldest Node
+  the CI runs the package on, and a range that names versions no test ever ran would be a claim
+  nobody checked.
 - **Coverage through `c8`, not Node's built-in coverage.** Both read the same V8 coverage, but
   Node's thresholds apply to the total of all files, it has no statements figure, and it leaves
   out a file no test loads. `c8` holds every file in `src/` to 100% lines, statements, functions
