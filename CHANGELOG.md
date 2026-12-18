@@ -10,8 +10,13 @@ All notable changes to this project are documented here. The format follows
 
 - SECURITY.md states response times: an acknowledgement within 2 working days, an assessment
   within 7 days, and for a confirmed vulnerability a fix or a mitigation within 30 days of the
-  report. Every commit in a pull request now carries a Developer Certificate of Origin
-  sign-off, checked by the `dco` workflow (CONTRIBUTING.md).
+  report. Commits in a pull request now carry a Developer Certificate of Origin sign-off
+  matching their author, checked by the `dco` workflow; Dependabot's commits in its own pull
+  requests and GitHub's "Update branch" merges are exempt (CONTRIBUTING.md).
+- CONTRIBUTING.md has a Dependencies section: dependencies are pinned exactly and locked,
+  Dependabot proposes npm and GitHub Actions updates weekly once a release is 14 days old (a
+  security update as soon as its advisory lands), and `supply-chain.yml` runs `npm audit`,
+  OSV-Scanner and GitHub's dependency review, under the organization's dependency policy.
 - The README's check of a release against npm compares the files (`npm diff`) instead of the
   tarball's SHA-1, which differs between Node.js builds with a different zlib even when every file
   is the same. The README also says how to report a bug.
