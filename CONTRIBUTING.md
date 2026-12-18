@@ -71,9 +71,9 @@ change pass; fix the code, or argue for changing the config in the pull request.
 Dependencies are pinned exactly in `package.json` and locked in `package-lock.json` (and
 `examples/basic-server/package-lock.json` for the example), which CI installs with `npm ci`;
 [DECISIONS.md](DECISIONS.md#dependencies) says why each one is there. Dependabot proposes npm and
-GitHub Actions updates weekly, once a release is 14 days old (a security update comes as soon as
-its advisory lands). `supply-chain.yml` runs `npm audit`, OSV-Scanner and GitHub's dependency
-review. Choosing, pinning and tracking a dependency follows the organization's
+GitHub Actions updates weekly, once a release is 14 days old (a security update skips that
+wait, once a fixed version exists). `supply-chain.yml` runs `npm audit`, OSV-Scanner and
+GitHub's dependency review. Choosing, pinning and tracking a dependency follows the organization's
 [dependency policy](https://github.com/distronode-corporation/.github/blob/main/GOVERNANCE.md#dependencies).
 
 ## Commits and pull requests
@@ -91,9 +91,10 @@ check fails a pull request with a commit that lacks one; to fix your own commits
 `user.name` and `user.email` to yours and run
 `git commit --amend --no-edit --allow-empty -s --reset-author` for the last commit, or, when
 every commit on the branch is yours and none is a merge,
-`git rebase --exec 'git commit --amend --no-edit --allow-empty -s --reset-author' origin/main`
-for several (it resets the author of every commit it replays, and drops merge commits with any
-change made inside one), then `git push --force-with-lease`. Dependabot's commits in its own
+`git rebase --exec 'git commit --amend --no-edit --allow-empty -s --reset-author' <base>`
+for several, where `<base>` is the base commit the failed check prints (it resets the author
+of every commit it replays, and drops merge commits with any change made inside one), then
+`git push --force-with-lease`. Dependabot's commits in its own
 pull requests are exempt, and so is a merge commit that only joins its parents, as GitHub's
 "Update branch" makes. The organization's
 [CONTRIBUTING.md](https://github.com/distronode-corporation/.github/blob/main/CONTRIBUTING.md#sign-off-developer-certificate-of-origin)
