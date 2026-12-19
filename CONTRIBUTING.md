@@ -93,7 +93,8 @@ check fails a pull request with a commit that lacks one; to fix your own commits
 every commit on the branch is yours and none is a merge,
 `git rebase --exec 'git commit --amend --no-edit --allow-empty -s --reset-author' <base>`
 for several, where `<base>` is the base commit the failed check prints (it resets the author
-of every commit it replays, and drops merge commits with any change made inside one), then
+of every commit it replays, and drops merge commits with any change made inside one). If your
+clone does not have that commit yet, run `git fetch origin main` first. Then
 `git push --force-with-lease`. Dependabot's commits in its own
 pull requests are exempt, and so is a merge commit that only joins its parents, as GitHub's
 "Update branch" makes. The organization's
