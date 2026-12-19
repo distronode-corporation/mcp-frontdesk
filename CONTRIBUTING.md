@@ -94,7 +94,8 @@ every commit on the branch is yours and none is a merge,
 `git rebase --exec 'git commit --amend --no-edit --allow-empty -s --reset-author' <base>`
 for several, where `<base>` is the base commit the failed check prints (it resets the author
 of every commit it replays, and drops merge commits with any change made inside one). If your
-clone does not have that commit yet, run `git fetch origin main` first. Then
+clone does not have that commit yet, fetch it first with
+`git fetch https://github.com/distronode-corporation/mcp-frontdesk.git <base>`. Then
 `git push --force-with-lease`. Dependabot's commits in its own
 pull requests are exempt, and so is a merge commit that only joins its parents, as GitHub's
 "Update branch" makes. The organization's
