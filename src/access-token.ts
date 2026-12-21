@@ -73,12 +73,22 @@ export async function mintAccessToken(
     .sign(key.privateKey);
 }
 
+/**
+ * The verified token, or null for any token that does not verify. A key provider that
+ * fails is not a bad token: its error is thrown to the caller, which reports it.
+ */
 export async function verifyAccessToken(config: ResolvedConfig, keys: KeyProvider, token: string): Promise<VerifiedAccessToken | null> {
+  let kid: unknown;
   try {
-    const kid = decodeProtectedHeader(token).kid;
-    if (typeof kid !== "string" || kid === "") return null;
-    const key = await keys.verificationKey(kid);
-    if (!key) return null;
+    kid = decodeProtectedHeader(token).kid;
+  } catch {
+    return null;
+  }
+  if (typeof kid !== "string" || kid === "") return null;
+  // Outside the catch-all on purpose: a key backend that is down must not read as invalid_token.
+  const key = await keys.verificationKey(kid);
+  if (!key) return null;
+  try {
     const { payload } = await jwtVerify(token, key, {
       algorithms: [ACCESS_TOKEN_ALG],
       typ: ACCESS_TOKEN_TYP,

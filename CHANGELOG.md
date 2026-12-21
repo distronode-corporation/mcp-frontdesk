@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The bearer gate answers `503 temporarily_unavailable`, and reports the error to the reporter
+  as `keys.verificationKey`, when the key provider throws while a token is verified. It used to
+  answer `401 invalid_token`, as for a forged token, which sent clients into refresh after
+  refresh while nothing was reported (#40).
+
 ### Changed
 
 - SECURITY.md states response times: an acknowledgement within 2 working days, an assessment

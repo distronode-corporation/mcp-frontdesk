@@ -210,11 +210,13 @@ describe("verifyAccessToken refuses hostile input", () => {
     assert.equal(await verifyAccessToken(h.fd.config, h.keys, await forge(h, { iat: Math.floor(h.clock.now() / 1000) + 60 })), null);
   });
 
-  it("a key provider that throws is a refusal, not a crash", async () => {
+  it("a key provider that throws is passed to the caller, not read as a bad token", async () => {
+    // The gate reports it and answers 503 (gate.test.ts), so it is never a crash either.
     const h = await harness();
     const token = await mintAccessToken(h.fd.config, await signer(h), GRANT, {});
-    const broken: KeyProvider = { signingKey: async () => null, verificationKey: async () => Promise.reject(new Error("down")) };
-    assert.equal(await verifyAccessToken(h.fd.config, broken, token), null);
+    const down = new Error("down");
+    const broken: KeyProvider = { signingKey: async () => null, verificationKey: async () => Promise.reject(down) };
+    await assert.rejects(verifyAccessToken(h.fd.config, broken, token), (err) => err === down);
   });
 
   it("accepts tokens of a previous key during a rotation", async () => {

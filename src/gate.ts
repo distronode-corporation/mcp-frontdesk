@@ -17,6 +17,8 @@
  *   - A browser `Origin` that is not allowed: 403, before anything else (the
  *     MCP transport's DNS-rebinding rule).
  *   - A rate limiter that says no: 429; one that throws: reported, and 503.
+ *   - A key provider that throws while a token is verified: reported, and 503, so an
+ *     outage of the key backend is not answered as a bad token.
  */
 import { verifyAccessToken, type VerifiedAccessToken } from "./access-token.ts";
 import type { Context } from "./context.ts";
@@ -46,6 +48,11 @@ export function createGate(ctx: Context) {
     return `Bearer ${Object.entries(all)
       .map(([name, value]) => `${name}="${value}"`)
       .join(", ")}`;
+  }
+
+  /** The 503 for an internal fault the gate has reported. */
+  function temporarilyUnavailable(): Response {
+    return Response.json({ error: "temporarily_unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
 
   /** The 401. `presented` adds `error="invalid_token"`. */
@@ -85,10 +92,7 @@ export function createGate(ctx: Context) {
       } catch (err) {
         // A limiter that cannot answer fails closed, and never throws into the host's handler.
         ctx.report("rateLimiter.resource", err);
-        return {
-          ok: false,
-          response: Response.json({ error: "temporarily_unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } }),
-        };
+        return { ok: false, response: temporarilyUnavailable() };
       }
       if (!allowed) {
         return {
@@ -104,7 +108,14 @@ export function createGate(ctx: Context) {
     if (!token) return { ok: false, response: unauthorized(true) };
     // The token authenticates on the resource's own paths and nowhere else.
     if (!config.resourcePaths.includes(new URL(request.url).pathname)) return { ok: false, response: unauthorized(true) };
-    const verified = await verifyAccessToken(config, ctx.hooks.keys, token);
+    let verified: VerifiedAccessToken | null;
+    try {
+      verified = await verifyAccessToken(config, ctx.hooks.keys, token);
+    } catch (err) {
+      // Only the key provider throws here: the token itself was never judged.
+      ctx.report("keys.verificationKey", err);
+      return { ok: false, response: temporarilyUnavailable() };
+    }
     if (!verified) return { ok: false, response: unauthorized(true) };
     if (required.some((scope) => !verified.scopes.includes(scope))) return { ok: false, response: insufficientScope(required) };
     return { ok: true, token: verified };

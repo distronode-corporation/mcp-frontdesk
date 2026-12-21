@@ -6,6 +6,7 @@ import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 
 import { bearerTokenFrom } from "../src/gate.ts";
+import type { KeyProvider } from "../src/keys.ts";
 import { connect, harness, ISSUER, resourceRequest } from "./helpers.ts";
 
 const PRM = `${ISSUER}/.well-known/oauth-protected-resource/mcp`;
@@ -131,6 +132,55 @@ describe("authenticate", () => {
     assert.equal(result.response.headers.get("cache-control"), "no-store");
     assert.deepEqual(await result.response.json(), { error: "temporarily_unavailable" });
     assert.equal(h.reports.at(-1)?.where, "rateLimiter.resource");
+  });
+
+  it("a key provider that fails while verifying is reported and refuses with 503, not invalid_token", async () => {
+    const h = await harness();
+    const { access_token } = await connect(h);
+    const failure = new Error("key backend down");
+    const faults: Record<string, KeyProvider["verificationKey"]> = {
+      rejects: () => Promise.reject(failure),
+      "throws before returning a promise": () => {
+        throw failure;
+      },
+    };
+    for (const [name, verificationKey] of Object.entries(faults)) {
+      h.keys.verificationKey = verificationKey;
+      const reported = h.reports.length;
+      const result = await h.fd.authenticate(resourceRequest(access_token));
+      assert.ok(!result.ok, name);
+      assert.equal(result.response.status, 503, name);
+      assert.equal(result.response.headers.get("www-authenticate"), null, name);
+      assert.equal(result.response.headers.get("cache-control"), "no-store", name);
+      assert.deepEqual(await result.response.json(), { error: "temporarily_unavailable" }, name);
+      assert.equal(h.reports.length, reported + 1, name);
+      assert.equal(h.reports.at(-1)?.where, "keys.verificationKey", name);
+      assert.equal(h.reports.at(-1)?.err, failure, name);
+    }
+  });
+
+  it("with a working key provider, a token that does not verify is still a 401 and nothing is reported", async () => {
+    const h = await harness();
+    const { access_token } = await connect(h);
+    const kids: string[] = [];
+    const real = h.keys.verificationKey.bind(h.keys);
+    h.keys.verificationKey = (kid) => {
+      kids.push(kid);
+      return real(kid);
+    };
+    const [header, payload, signature] = access_token.split(".");
+    const unknownKid = `${Buffer.from(JSON.stringify({ alg: "ES256", typ: "at+jwt", kid: "not-a-kid" })).toString("base64url")}.${payload}.${signature}`;
+    const noKid = `${Buffer.from(JSON.stringify({ alg: "ES256", typ: "at+jwt" })).toString("base64url")}.${payload}.${signature}`;
+    const badSignature = `${header}.${payload}.${signature!.slice(0, -4)}AAAA`;
+    for (const token of ["junk", "a.b.c", noKid, unknownKid, badSignature]) {
+      const result = await h.fd.authenticate(resourceRequest(token));
+      assert.ok(!result.ok, token);
+      assert.equal(result.response.status, 401, token);
+      assert.match(result.response.headers.get("www-authenticate") ?? "", /error="invalid_token"/, token);
+    }
+    const realKid = (JSON.parse(Buffer.from(header!, "base64url").toString()) as { kid: string }).kid;
+    assert.deepEqual(kids, ["not-a-kid", realKid], "only tokens with a kid reach the provider");
+    assert.equal(h.reports.length, 0);
   });
 
   it("exposes the challenges for a host that refuses on its own", async () => {

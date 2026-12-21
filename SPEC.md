@@ -131,6 +131,8 @@ rate limiter that throws is reported and answered 503 `temporarily_unavailable`;
 `Authorization` header is 401 `Bearer resource_metadata="<url>"`; an empty or malformed header, a request
 path not in `resourcePaths`, or a token that does not verify is 401 with `error="invalid_token"`; a
 token missing a required scope is 403 with `error="insufficient_scope"` and `scope="<all required>"`.
+A key provider that throws while a token is verified is reported and answered 503
+`temporarily_unavailable`, never 401.
 
 ## Grants
 
