@@ -96,6 +96,7 @@ describe("resolveConfig", () => {
     ["a resource path with a fragment", { resourcePaths: ["/mcp#x"] }, /absolute paths/],
     ["a resource path with a dot segment", { resourcePaths: ["/a/../mcp"] }, /absolute paths/],
     ["a resource path that names a host", { resourcePaths: ["//mcp"] }, /absolute paths/],
+    ["a list with a hole", { clientIdHosts: Object.assign([], { length: 1 }) }, /clientIdHosts must be an array of non-empty strings/],
     ["no client hosts", { clientIdHosts: [] }, /clientIdHosts must not be empty/],
     ["a client host written as a URL", { clientIdHosts: ["client.example.com", "https://client.example.com"] }, /clientIdHosts entry .* must be a bare host name/],
     ["an upper-case client host", { clientIdHosts: ["client.example.com", "Client.example.com"] }, /clientIdHosts entry .* must be a bare host name/],

@@ -252,7 +252,8 @@ function checkIdentifier(name: string, raw: unknown): string {
 }
 
 function stringList(name: string, raw: unknown, allowEmpty: boolean): string[] {
-  if (!Array.isArray(raw) || !raw.every((entry) => typeof entry === "string" && entry !== "")) {
+  // The copy turns a hole, which every() would skip, into undefined.
+  if (!Array.isArray(raw) || ![...raw].every((entry) => typeof entry === "string" && entry !== "")) {
     fail(`${name} must be an array of non-empty strings`);
   }
   if (!allowEmpty && raw.length === 0) fail(`${name} must not be empty`);
@@ -268,7 +269,7 @@ const HOST_LABEL = /^[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?$/;
  * refused with nothing to say why.
  */
 function isClientIdHost(raw: string): boolean {
-  return raw.split(".").every((label) => HOST_LABEL.test(label)) && isValidClientIdUrl(`https://${raw}/client`);
+  return raw.split(".").every((label) => HOST_LABEL.test(label)) && isValidClientIdUrl(`https://${raw}/x`);
 }
 
 /**
