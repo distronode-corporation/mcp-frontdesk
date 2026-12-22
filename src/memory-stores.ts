@@ -152,7 +152,8 @@ export class MemoryGrantStore implements GrantStore {
    * most once a minute, because one look reads every row.
    */
   #sweep(now: Date): void {
-    if (now.getTime() - this.#sweptAt < GRANT_SWEEP_INTERVAL_MS) return;
+    // The distance either way: a clock set back must not put the next look off.
+    if (Math.abs(now.getTime() - this.#sweptAt) < GRANT_SWEEP_INTERVAL_MS) return;
     this.#sweptAt = now.getTime();
     for (const row of this.#rows.values()) if (row.expiresAt < now) this.#drop(row);
   }

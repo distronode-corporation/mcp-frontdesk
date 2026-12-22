@@ -294,6 +294,14 @@ describe("MemoryGrantStore", () => {
     assert.equal(await store.findByTokenHash("h1"), null);
   });
 
+  it("keeps looking for expired rows after the clock is set back", async () => {
+    const store = new MemoryGrantStore();
+    await store.insert(row({ id: "ahead", familyId: "f2", tokenHash: "ahead", createdAt: at(600), expiresAt: at(900) }));
+    await store.insert(row({ createdAt: at(1), expiresAt: at(2) }));
+    await store.insert(row({ id: "b", familyId: "f3", tokenHash: "b", createdAt: at(3), expiresAt: at(9) }));
+    assert.equal(await store.findByTokenHash("h1"), null);
+  });
+
   it("replaces a row inserted again under the same id, its old token hash and family included", async () => {
     const store = new MemoryGrantStore();
     await store.insert(row({}));
