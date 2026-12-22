@@ -107,7 +107,8 @@ export interface FrontdeskConfig {
   /**
    * Hosts whose Client ID Metadata Documents are accepted: exact, bare host
    * names in lower case (`client.example.com`), with no scheme, port, path,
-   * wildcard or trailing dot, and no IP literal.
+   * wildcard or trailing dot, and no IP literal. An internationalized name goes
+   * in its ASCII (`xn--`) form.
    */
   clientIdHosts: readonly string[];
   /** Exact redirect URIs a client document may list (hosted callbacks). */
@@ -258,14 +259,16 @@ function stringList(name: string, raw: unknown, allowEmpty: boolean): string[] {
   return [...(raw as string[])];
 }
 
+/** One label of a host name in its ASCII form, with the underscore some hosts use. */
+const HOST_LABEL = /^[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?$/;
+
 /**
  * Is `raw` a host name exactly as the URL parser gives it for a client_id? An
  * entry in any other form would match no client, and every one of them would be
  * refused with nothing to say why.
  */
 function isClientIdHost(raw: string): boolean {
-  const clientId = `https://${raw}/client`;
-  return isValidClientIdUrl(clientId) && new URL(clientId).hostname === raw && !raw.includes("*") && !raw.endsWith(".");
+  return raw.split(".").every((label) => HOST_LABEL.test(label)) && isValidClientIdUrl(`https://${raw}/client`);
 }
 
 /**
@@ -326,7 +329,7 @@ export function resolveConfig(config: FrontdeskConfig): ResolvedConfig {
   const clientIdHosts = stringList("clientIdHosts", config.clientIdHosts, false);
   for (const host of clientIdHosts) {
     if (!isClientIdHost(host)) {
-      fail(`clientIdHosts entry "${host}" must be a bare host name: lower case, no scheme, port, path, wildcard or trailing dot, not an IP literal`);
+      fail(`clientIdHosts entry "${host}" must be a bare host name: lower case, no scheme, port, path, wildcard or trailing dot, not an IP literal, an internationalized name in its xn-- form`);
     }
   }
   const redirectUris = stringList("redirectUris", config.redirectUris, true);

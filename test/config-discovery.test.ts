@@ -106,6 +106,10 @@ describe("resolveConfig", () => {
     ["a client host with userinfo", { clientIdHosts: ["client.example.com", "u@client.example.com"] }, /clientIdHosts entry .* must be a bare host name/],
     ["a client host with whitespace", { clientIdHosts: ["client.example.com", " client.example.com"] }, /clientIdHosts entry .* must be a bare host name/],
     ["a wildcard client host", { clientIdHosts: ["client.example.com", "*.example.com"] }, /clientIdHosts entry .* must be a bare host name/],
+    ["a client host with an empty label", { clientIdHosts: ["client..example.com"] }, /clientIdHosts entry .* must be a bare host name/],
+    ["a client host with a label that ends in a hyphen", { clientIdHosts: ["client-.example.com"] }, /clientIdHosts entry .* must be a bare host name/],
+    ["a client host with a label over 63 characters", { clientIdHosts: [`${"a".repeat(64)}.example.com`] }, /clientIdHosts entry .* must be a bare host name/],
+    ["a client host in a short IPv4 form", { clientIdHosts: ["192.0.513"] }, /clientIdHosts entry .* must be a bare host name/],
     ["an IPv4 client host", { clientIdHosts: ["client.example.com", "192.0.2.1"] }, /clientIdHosts entry .* must be a bare host name/],
     ["an IPv6 client host", { clientIdHosts: ["client.example.com", "[2001:db8::1]"] }, /clientIdHosts entry .* must be a bare host name/],
     ["a client host the URL parser cannot read", { clientIdHosts: ["client.example.com", "client example"] }, /clientIdHosts entry .* must be a bare host name/],
@@ -146,7 +150,7 @@ describe("resolveConfig", () => {
   });
 
   it("accepts client hosts in the form a parsed client_id carries, an internationalized name in its ASCII form", () => {
-    const clientIdHosts = ["client.example.com", "localhost", "xn--bcher-kva.example"];
+    const clientIdHosts = ["client.example.com", "localhost", "my_app.example.com", `${"a".repeat(63)}.example.com`, "xn--bcher-kva.example"];
     assert.deepEqual(resolveConfig({ ...base, clientIdHosts }).clientIdHosts, clientIdHosts);
     assert.throws(() => resolveConfig({ ...base, clientIdHosts: ["b\u00fccher.example"] }), /clientIdHosts entry .* must be a bare host name/);
   });

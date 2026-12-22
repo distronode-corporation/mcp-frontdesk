@@ -69,11 +69,15 @@ export class MemoryCodeStore implements CodeStore {
   }
 }
 
+/** MemoryGrantStore looks for expired rows at most this often. */
+const GRANT_SWEEP_INTERVAL_MS = 60_000;
+
 export class MemoryGrantStore implements GrantStore {
   // One record object per row, reached by id, by token hash and through its family.
   readonly #rows = new Map<string, GrantRecord>();
   readonly #byTokenHash = new Map<string, GrantRecord>();
   readonly #families = new Map<string, Set<GrantRecord>>();
+  #sweptAt = Number.NEGATIVE_INFINITY;
 
   async insert(grant: NewGrant): Promise<void> {
     this.#sweep(grant.createdAt);
@@ -144,9 +148,12 @@ export class MemoryGrantStore implements GrantStore {
 
   /**
    * Drop every expired row, whichever family it is in: a family that was
-   * revoked or abandoned is never rotated again, so nothing else would.
+   * revoked or abandoned is never rotated again, so nothing else would. At
+   * most once a minute, because one look reads every row.
    */
   #sweep(now: Date): void {
+    if (now.getTime() - this.#sweptAt < GRANT_SWEEP_INTERVAL_MS) return;
+    this.#sweptAt = now.getTime();
     for (const row of this.#rows.values()) if (row.expiresAt < now) this.#drop(row);
   }
 

@@ -54,7 +54,9 @@ Checked in this order. The first three failures are pages (`invalid_client`, `un
 
 1. `client_id` present once; its host on `clientIdHosts`; its URL canonical https on the default
    port, with a path, no userinfo, query or fragment, and a name host (not an IP literal); its
-   document fetched and valid.
+   document fetched and valid. `createFrontdesk` refuses a `clientIdHosts` entry that is not a
+   bare host name in the form a parsed `client_id` carries (lower case, ASCII, no scheme, port,
+   path, wildcard or trailing dot, not an IP literal), since it could match no client.
 2. `redirect_uri` present once and registered in the document.
 3. `response_type=code` (else `unsupported_response_type`); `code_challenge_method=S256` with a
    43-character challenge a SHA-256 digest can produce (its last character one of the 16 with no

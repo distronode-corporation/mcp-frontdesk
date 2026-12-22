@@ -12,10 +12,10 @@ All notable changes to this project are documented here. The format follows
   as `keys.verificationKey`, when the key provider throws while a token is verified. It used to
   answer `401 invalid_token`, as for a forged token, which sent clients into refresh after
   refresh while nothing was reported (#40).
-- `MemoryGrantStore` drops expired rows of every family when a grant is inserted or rotated. It
-  used to drop them only for the family being rotated, so a revoked or abandoned connection stayed
-  in memory for the life of the process. Lookups by token and by family no longer scan every row
-  (#39).
+- `MemoryGrantStore` drops expired rows of every family when a grant is inserted or rotated, at
+  most once a minute. It used to drop them only for the family being rotated, so a revoked or
+  abandoned connection stayed in memory for the life of the process. Lookups by token and by
+  family no longer scan every row (#39).
 - `createFrontdesk` refuses a `clientIdHosts` entry that is not a bare host name in lower case
   (`https://client.example.com`, `Client.example.com`, `client.example.com:443`, an IP literal, a
   wildcard, a trailing dot) with a `FrontdeskConfigError`. Such an entry used to be accepted and
