@@ -97,6 +97,18 @@ describe("resolveConfig", () => {
     ["a resource path with a dot segment", { resourcePaths: ["/a/../mcp"] }, /absolute paths/],
     ["a resource path that names a host", { resourcePaths: ["//mcp"] }, /absolute paths/],
     ["no client hosts", { clientIdHosts: [] }, /clientIdHosts must not be empty/],
+    ["a client host written as a URL", { clientIdHosts: ["client.example.com", "https://client.example.com"] }, /clientIdHosts entry .* must be a bare host name/],
+    ["an upper-case client host", { clientIdHosts: ["client.example.com", "Client.example.com"] }, /clientIdHosts entry .* must be a bare host name/],
+    ["a client host with a trailing dot", { clientIdHosts: ["client.example.com", "client.example.com."] }, /clientIdHosts entry .* must be a bare host name/],
+    ["a client host with a port", { clientIdHosts: ["client.example.com", "client.example.com:8443"] }, /clientIdHosts entry .* must be a bare host name/],
+    ["a client host with the default port", { clientIdHosts: ["client.example.com", "client.example.com:443"] }, /clientIdHosts entry .* must be a bare host name/],
+    ["a client host with a path", { clientIdHosts: ["client.example.com", "client.example.com/oauth"] }, /clientIdHosts entry .* must be a bare host name/],
+    ["a client host with userinfo", { clientIdHosts: ["client.example.com", "u@client.example.com"] }, /clientIdHosts entry .* must be a bare host name/],
+    ["a client host with whitespace", { clientIdHosts: ["client.example.com", " client.example.com"] }, /clientIdHosts entry .* must be a bare host name/],
+    ["a wildcard client host", { clientIdHosts: ["client.example.com", "*.example.com"] }, /clientIdHosts entry .* must be a bare host name/],
+    ["an IPv4 client host", { clientIdHosts: ["client.example.com", "192.0.2.1"] }, /clientIdHosts entry .* must be a bare host name/],
+    ["an IPv6 client host", { clientIdHosts: ["client.example.com", "[2001:db8::1]"] }, /clientIdHosts entry .* must be a bare host name/],
+    ["a client host the URL parser cannot read", { clientIdHosts: ["client.example.com", "client example"] }, /clientIdHosts entry .* must be a bare host name/],
     ["an http redirect URI", { redirectUris: ["http://client.example.com/cb"] }, /canonical https URL/],
     ["a redirect URI with a fragment", { redirectUris: ["https://client.example.com/cb#x"] }, /canonical https URL/],
     ["no redirect URIs and no loopback", { redirectUris: [] }, /no redirect URI could ever be accepted/],
@@ -131,6 +143,12 @@ describe("resolveConfig", () => {
   it("refuses no config at all", () => {
     assert.throws(() => resolveConfig(null as never), /a config object is required/);
     assert.throws(() => createFrontdesk(undefined as never), FrontdeskConfigError);
+  });
+
+  it("accepts client hosts in the form a parsed client_id carries, an internationalized name in its ASCII form", () => {
+    const clientIdHosts = ["client.example.com", "localhost", "xn--bcher-kva.example"];
+    assert.deepEqual(resolveConfig({ ...base, clientIdHosts }).clientIdHosts, clientIdHosts);
+    assert.throws(() => resolveConfig({ ...base, clientIdHosts: ["b\u00fccher.example"] }), /clientIdHosts entry .* must be a bare host name/);
   });
 
   it("accepts loopback redirects with no hosted URIs", () => {

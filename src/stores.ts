@@ -116,7 +116,7 @@ export interface GrantStore {
    * nor revoked and no row of its family is revoked, and insert `successor`, as
    * one unit. `"taken"` when the row was already rotated (a concurrent refresh
    * won), `"revoked"` when the row or its family is revoked. In both cases
-   * nothing is inserted. A store may prune rows of the family whose own
+   * nothing is inserted. A store may prune rows, of any family, whose own
    * expiresAt is before `now`; it must keep every other rotated row, because a
    * rotated row presented again is how reuse is detected.
    */

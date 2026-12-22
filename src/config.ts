@@ -9,6 +9,7 @@
  * (`defaultScopes`, `resourcePaths`) or is a security parameter (the
  * lifetimes, `maxFamilyLifetimeSeconds`, `refreshTokenReuse`; see SPEC.md).
  */
+import { isValidClientIdUrl } from "./client-metadata.ts";
 import type { HostResolver } from "./ssrf.ts";
 import type { KeyProvider } from "./keys.ts";
 import type { CodeStore, GrantContext, GrantStore } from "./stores.ts";
@@ -103,7 +104,11 @@ export interface FrontdeskConfig {
   authorizationEndpoint: string;
   /** The token endpoint, as a path under the issuer's origin or an absolute URL. */
   tokenEndpoint: string;
-  /** Hosts whose Client ID Metadata Documents are accepted, exact names. */
+  /**
+   * Hosts whose Client ID Metadata Documents are accepted: exact, bare host
+   * names in lower case (`client.example.com`), with no scheme, port, path,
+   * wildcard or trailing dot, and no IP literal.
+   */
   clientIdHosts: readonly string[];
   /** Exact redirect URIs a client document may list (hosted callbacks). */
   redirectUris: readonly string[];
@@ -254,6 +259,16 @@ function stringList(name: string, raw: unknown, allowEmpty: boolean): string[] {
 }
 
 /**
+ * Is `raw` a host name exactly as the URL parser gives it for a client_id? An
+ * entry in any other form would match no client, and every one of them would be
+ * refused with nothing to say why.
+ */
+function isClientIdHost(raw: string): boolean {
+  const clientId = `https://${raw}/client`;
+  return isValidClientIdUrl(clientId) && new URL(clientId).hostname === raw && !raw.includes("*") && !raw.endsWith(".");
+}
+
+/**
  * Is `raw` a canonical absolute path: no host, query, fragment or dot segment,
  * nothing the URL parser would rewrite? A path the parser refuses outright (it
  * reads `//[` as a broken host) is not one either.
@@ -309,6 +324,11 @@ export function resolveConfig(config: FrontdeskConfig): ResolvedConfig {
   if (!resourcePaths.every(isCanonicalPath)) fail("resourcePaths must be absolute paths, canonical, with no query or fragment");
 
   const clientIdHosts = stringList("clientIdHosts", config.clientIdHosts, false);
+  for (const host of clientIdHosts) {
+    if (!isClientIdHost(host)) {
+      fail(`clientIdHosts entry "${host}" must be a bare host name: lower case, no scheme, port, path, wildcard or trailing dot, not an IP literal`);
+    }
+  }
   const redirectUris = stringList("redirectUris", config.redirectUris, true);
   for (const uri of redirectUris) {
     const url = parseUrl("redirectUris entry", uri);

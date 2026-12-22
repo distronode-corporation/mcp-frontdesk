@@ -224,7 +224,7 @@ unusable. Required:
 | `resource` | The MCP server's canonical URI. The audience of every token. |
 | `scopes` | The resource's scopes. `offline_access` is recognised in requests without being listed. |
 | `authorizationEndpoint`, `tokenEndpoint` | A path under the issuer's origin (`//host/...` is refused), or an absolute URL. |
-| `clientIdHosts` | Hosts whose Client ID Metadata Documents are accepted, exact names. |
+| `clientIdHosts` | Hosts whose Client ID Metadata Documents are accepted: exact, bare host names in lower case (`client.example.com`, not `https://client.example.com`). Any other form is refused at startup. |
 | `redirectUris` | Exact hosted callbacks a client document may list. |
 | `allowedOrigins` | Browser origins allowed at the token endpoint and the gate. Any other `Origin` is refused. Requests with no `Origin` are not affected. |
 | `keys`, `codeStore`, `grantStore` | Your adapters. |
@@ -269,7 +269,8 @@ SHA-256 hashes, never a code or a refresh token.
   is counted from it.
 
 `MemoryCodeStore` and `MemoryGrantStore` are correct for one process and lose everything on
-restart. For anything else, write your own and run the contract suite against it in your tests:
+restart. Each drops expired entries as new ones are written. For anything else, write your own and
+run the contract suite against it in your tests:
 
 ```ts
 import { codeStoreContract, grantStoreContract } from "mcp-frontdesk/testing";

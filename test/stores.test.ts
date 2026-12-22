@@ -252,15 +252,43 @@ describe("MemoryGrantStore", () => {
     ...over,
   });
 
-  it("prunes the family's expired rows on rotation, keeping live rotated ones", async () => {
+  it("prunes every family's expired rows on rotation, keeping live rotated ones", async () => {
     const store = new MemoryGrantStore();
     await store.insert(row({ id: "old", tokenHash: "old", expiresAt: new Date(500) }));
     await store.insert(row({ id: "head", tokenHash: "head", expiresAt: new Date(5_000) }));
-    await store.insert(row({ id: "other", familyId: "f2", tokenHash: "other", expiresAt: new Date(500) }));
+    await store.insert(row({ id: "abandoned", familyId: "f2", tokenHash: "abandoned", expiresAt: new Date(999) }));
+    await store.insert(row({ id: "edge", familyId: "f3", tokenHash: "edge", expiresAt: new Date(1_000) }));
     assert.equal(await store.rotate("head", new Date(1_000), row({ id: "next", tokenHash: "next", expiresAt: new Date(9_000) })), "rotated");
     assert.equal(await store.findByTokenHash("old"), null);
+    assert.equal(await store.findByTokenHash("abandoned"), null, "a family nobody refreshes again does not stay in memory");
+    assert.ok(await store.findByTokenHash("edge"), "a row is kept until its expiry has passed");
     assert.ok((await store.findByTokenHash("head"))?.rotatedAt);
-    assert.ok(await store.findByTokenHash("other"), "another family is untouched");
+    assert.equal(await store.rotate("head", new Date(1_000), row({ id: "again", tokenHash: "again" })), "taken");
+  });
+
+  it("prunes expired rows on insert, by the new row's createdAt, and a revoked family only once it has expired", async () => {
+    const store = new MemoryGrantStore();
+    await store.insert(row({ id: "abandoned", tokenHash: "abandoned", expiresAt: new Date(1_000) }));
+    await store.insert(row({ id: "revoked", familyId: "f2", tokenHash: "revoked", expiresAt: new Date(3_000) }));
+    assert.equal(await store.revokeFamily("f2", new Date(500)), 1);
+
+    await store.insert(row({ id: "b", familyId: "f3", tokenHash: "b", createdAt: new Date(2_000), expiresAt: new Date(9_000) }));
+    assert.equal(await store.findByTokenHash("abandoned"), null);
+    assert.ok((await store.findByTokenHash("revoked"))?.revokedAt, "a revoked row still answers for a token that has not expired");
+
+    await store.insert(row({ id: "c", familyId: "f4", tokenHash: "c", createdAt: new Date(4_000), expiresAt: new Date(9_000) }));
+    assert.equal(await store.findByTokenHash("revoked"), null);
+    assert.ok(await store.findByTokenHash("b"));
+    assert.equal(await store.revokeFamily("f2", new Date(4_000)), 0);
+  });
+
+  it("replaces a row inserted again under the same id, its old token hash and family included", async () => {
+    const store = new MemoryGrantStore();
+    await store.insert(row({}));
+    await store.insert(row({ tokenHash: "h2", familyId: "f2" }));
+    assert.equal(await store.findByTokenHash("h1"), null);
+    assert.equal(await store.revokeFamily("f1", new Date(0)), 0);
+    assert.equal((await store.findByTokenHash("h2"))?.familyId, "f2");
   });
 
   it("answers revoked for an id it does not hold", async () => {
