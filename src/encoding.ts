@@ -12,11 +12,6 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** base64url without padding (RFC 4648 section 5), the encoding RFC 7636 uses for PKCE. */
-export function base64UrlEncode(bytes: Uint8Array): string {
-  return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("base64url");
-}
-
 /** A fresh opaque token: `byteLength` bytes from the CSPRNG, base64url encoded. */
 export function randomToken(byteLength = 32): string {
   return randomBytes(byteLength).toString("base64url");

@@ -5,18 +5,11 @@
 import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
 
-import { base64UrlEncode, isRecord, nonEmptyString, randomToken, sha256Hex } from "../src/encoding.ts";
+import { isRecord, nonEmptyString, randomToken, sha256Hex } from "../src/encoding.ts";
 import { deriveCodeChallenge, isValidCodeChallenge, isValidCodeVerifier } from "../src/pkce.ts";
 import { readCapped } from "../src/read-capped.ts";
 
 describe("encoding", () => {
-  it("base64url-encodes without padding, including a view into a larger buffer", () => {
-    assert.equal(base64UrlEncode(new Uint8Array([0xfb, 0xff, 0xfe])), "-__-");
-    assert.equal(base64UrlEncode(new Uint8Array([1])), "AQ");
-    const view = new Uint8Array([9, 9, 0xfb, 0xff, 9]).subarray(2, 4);
-    assert.equal(base64UrlEncode(view), "-_8");
-  });
-
   it("mints distinct url-safe tokens of the requested size", () => {
     const a = randomToken();
     assert.match(a, /^[A-Za-z0-9_-]{43}$/);
