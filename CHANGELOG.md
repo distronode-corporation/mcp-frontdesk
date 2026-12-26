@@ -37,6 +37,14 @@ All notable changes to this project are documented here. The format follows
 - The README's check of a release against npm compares the files (`npm diff`) instead of the
   tarball's SHA-1, which differs between Node.js builds with a different zlib even when every file
   is the same. The README also says how to report a bug.
+- CONTRIBUTING.md shows how to run the REUSE and EditorConfig checks locally, by
+  @MuhammadArsalanSiddique in #49.
+- Property tests for `readCapped` and `isPrivateOrReservedIpv4`, by @daocuong11 in #18 and #19.
+
+### New Contributors
+
+- @daocuong11 made their first contribution in #17
+- @MuhammadArsalanSiddique made their first contribution in #49
 
 ## [0.1.0] - 2026-11-15
 

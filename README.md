@@ -367,7 +367,7 @@ npm test                         # the end-to-end test
 through the SSRF guard. `startExampleServer({ clients })` in `src/server.ts` takes other client
 hosts and redirect URIs.
 
-The end-to-end test runs on every commit, on Linux, macOS and Windows, over real sockets. It
+The end-to-end test runs on every code change, on Linux, macOS and Windows, over real sockets. It
 serves a client's metadata document itself and drives the server with the official SDK client
 (`@modelcontextprotocol/client`):
 
