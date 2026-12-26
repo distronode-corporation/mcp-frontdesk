@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-26
+
+A server that cannot read its key says so instead of refusing the token, expired connections
+leave the memory store, and a mistake in `clientIdHosts` is found at startup.
+
+### Before you upgrade
+
+- `createFrontdesk` throws a `FrontdeskConfigError` for a `clientIdHosts` entry that is not a
+  bare host name in lower case. Check the list before you deploy (#41).
+- The bearer gate can answer `503 temporarily_unavailable`. If you watch for `401` answers,
+  watch for `503` too: it means that the key provider failed, not that the token is bad (#40).
+
 ### Fixed
 
 - The bearer gate answers `503 temporarily_unavailable`, and reports the error to the reporter

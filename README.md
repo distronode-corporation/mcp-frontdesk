@@ -37,7 +37,7 @@ S256, and refresh tokens rotate on every use.
 mcp-frontdesk began as the sign-in layer of Distronode's own MCP server, the one behind the
 District AI connector for Claude. We pulled it out so any MCP server can run its own authorization.
 
-> **Status: 0.1.0.** The API may still change before 1.0. Read [SECURITY-MODEL.md](SECURITY-MODEL.md)
+> **Status: 0.2.0.** The API may still change before 1.0. Read [SECURITY-MODEL.md](SECURITY-MODEL.md)
 > before you put it in front of real accounts.
 
 Contents: [When to use it](#when-to-use-it) · [Quick start](#quick-start) ·
@@ -189,10 +189,10 @@ release yourself, on any system:
 ```sh
 git clone -c core.autocrlf=false https://github.com/distronode-corporation/mcp-frontdesk.git
 cd mcp-frontdesk
-git checkout v0.1.0
+git checkout v0.2.0
 npm ci
 npm pack
-npm diff --diff=mcp-frontdesk@0.1.0 --diff=./mcp-frontdesk-0.1.0.tgz
+npm diff --diff=mcp-frontdesk@0.2.0 --diff=./mcp-frontdesk-0.2.0.tgz
 ```
 
 `npm pack` builds `dist/` from the tagged sources, and `npm diff` compares every file in the
