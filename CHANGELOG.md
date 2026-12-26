@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-26
+
+A server that cannot read its key says so instead of refusing the token, expired connections
+leave the memory store, and a mistake in `clientIdHosts` is found at startup.
+
+### Before you upgrade
+
+- `createFrontdesk` throws a `FrontdeskConfigError` for a `clientIdHosts` entry that is not a
+  bare host name in lower case. Check the list before you deploy (#41).
+- The bearer gate answers `503 temporarily_unavailable` when the key provider fails, as it does
+  when the rate limiter fails. If you watch for `401` answers, watch for `503` too: it means that
+  the token was not judged, not that it is bad (#40).
+
 ### Fixed
 
 - The bearer gate answers `503 temporarily_unavailable`, and reports the error to the reporter
@@ -37,6 +50,14 @@ All notable changes to this project are documented here. The format follows
 - The README's check of a release against npm compares the files (`npm diff`) instead of the
   tarball's SHA-1, which differs between Node.js builds with a different zlib even when every file
   is the same. The README also says how to report a bug.
+- CONTRIBUTING.md shows how to run the REUSE and EditorConfig checks locally, by
+  @MuhammadArsalanSiddique in #49.
+- Property tests for `readCapped` and `isPrivateOrReservedIpv4`, by @daocuong11 in #18 and #19.
+
+### New Contributors
+
+- @daocuong11 made their first contribution in #17
+- @MuhammadArsalanSiddique made their first contribution in #49
 
 ## [0.1.0] - 2026-11-15
 

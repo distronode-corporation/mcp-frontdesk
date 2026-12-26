@@ -1,4 +1,4 @@
-# mcp-frontdesk v0.1.0: specification
+# mcp-frontdesk v0.2.0: specification
 
 What the code and tests implement. Reasons for the choices are in [DECISIONS.md](DECISIONS.md).
 

@@ -10,7 +10,7 @@ discuss an item or to propose a new one.
 
 ## Near term
 
-- **Toward 1.0.** The package is at 0.1.0, and the README says the API may still change before
+- **Toward 1.0.** The package is at 0.2.0, and the README says the API may still change before
   1.0. Until then, under [Semantic Versioning](https://semver.org/), a minor release may change
   the API, and the CHANGELOG lists every change. 1.0 is the release after which
   the API changes only in a major version.

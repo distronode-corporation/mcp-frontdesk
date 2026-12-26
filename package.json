@@ -1,6 +1,6 @@
 {
   "name": "mcp-frontdesk",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A small OAuth 2.1 authorization server and access-token gate for MCP servers: Client ID Metadata Documents, PKCE, rotating refresh tokens, built on Web Request and Response.",
   "keywords": [
     "mcp",
