@@ -39,7 +39,8 @@ typescript-eslint and unicorn rules, for code that is outright wrong), configure
 `strict` mode with the extra checks in `tsconfig.json` (unused locals and parameters included; prefix
 a parameter an interface makes you take with `_`). Formatting follows `.editorconfig`, and CI checks
 every tracked file against it with
-[editorconfig-checker](https://github.com/editorconfig-checker/editorconfig-checker) (run it with
+[editorconfig-checker](https://github.com/editorconfig-checker/editorconfig-checker) 4.0.2, the version CI uses (download the 4.0.2 release binary from
+that project, put it on your `PATH`, and run it with
 no arguments from the repository root to check locally). CI runs `npm run lint` (warnings fail it
 too), the EditorConfig check and `npm run typecheck` in the test jobs, and a pull request that fails
 any of them does not merge. A rule is never switched off for one line to make a
@@ -65,6 +66,18 @@ change pass; fix the code, or argue for changing the config in the pull request.
 - Use only synthetic examples: `example.com`, `https://mcp.example.com/mcp`, `user-1`. Never include
   real hosts, account ids, tokens or keys.
 - Security issues go through private vulnerability reporting (see `SECURITY.md`), not public issues.
+
+Every tracked file carries its licence in machine-readable form, checked
+by `reuse lint` in CI. A new file needs either an SPDX header at the top
+of the file (`SPDX-FileCopyrightText` and `SPDX-License-Identifier`, as
+in the existing sources) or an entry in `REUSE.toml` covering it, for
+files that cannot carry a header. To check locally, install the tool
+(`pipx install reuse`, or `pip install reuse`) and run `reuse lint` from
+the repository root. If it reports a file without copyright or licence
+information, add the header with
+`reuse annotate --license Apache-2.0 --copyright "Distronode Corporation" --exclude-year <file>`
+(the project licence is in `LICENSES/`), or cover the file in
+`REUSE.toml` instead.
 
 ## Dependencies
 
