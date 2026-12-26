@@ -9,10 +9,10 @@ name: Release
 # CHANGELOG.md section, and `npm` (off until vars.NPM_PUBLISH is 'true') publishes the package.
 #
 # npm uses trusted publishing: the registry's trusted publisher for mcp-frontdesk names this
-# repository and this file, release.yml, with no environment, and npm exchanges the `npm` job's
-# OIDC token for a one-time publish token and adds the provenance attestation itself. No npm
-# token is stored anywhere. Renaming this file or adding an environment breaks that trust until
-# the publisher on npm is changed to match.
+# repository, this file, release.yml, and the environment `npm-publish`, which the `npm` job
+# alone runs in. npm exchanges that job's OIDC token for a one-time publish token and adds the
+# provenance attestation itself. No npm token is stored anywhere. Renaming this file or the
+# environment breaks that trust until the publisher on npm is changed to match.
 on:
   push:
     tags: ['v*.*.*']
@@ -110,6 +110,7 @@ jobs:
     needs: [guard, release]
     if: vars.NPM_PUBLISH == 'true'
     runs-on: ubuntu-24.04
+    environment: npm-publish
     timeout-minutes: 10
     permissions:
       contents: read
