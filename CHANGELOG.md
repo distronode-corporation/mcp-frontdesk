@@ -15,8 +15,9 @@ leave the memory store, and a mistake in `clientIdHosts` is found at startup.
 
 - `createFrontdesk` throws a `FrontdeskConfigError` for a `clientIdHosts` entry that is not a
   bare host name in lower case. Check the list before you deploy (#41).
-- The bearer gate can answer `503 temporarily_unavailable`. If you watch for `401` answers,
-  watch for `503` too: it means that the key provider failed, not that the token is bad (#40).
+- The bearer gate answers `503 temporarily_unavailable` when the key provider fails, as it does
+  when the rate limiter fails. If you watch for `401` answers, watch for `503` too: it means that
+  the token was not judged, not that it is bad (#40).
 
 ### Fixed
 
