@@ -49,6 +49,7 @@ jobs:
 
   # The nine names are required checks. A matrix job skipped as a whole reports one check under its
   # unexpanded name, so for a documents-only change all nine still run, on Linux, and skip steps.
+  # The three macOS ones are in `test-macos` below, with the same steps.
   test:
     needs: changes
     if: ${{ !cancelled() }}
@@ -58,11 +59,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15, windows-2025]
+        os: [ubuntu-24.04, windows-2025]
         # 22.18 is the floor `engines` names (the first Node 22 that strips types by
         # default); 22 and 24 are the latest of each line. 3 systems x 3 = 9 jobs.
-        node: ["22.18", 22, 24]
-    steps:
+        node: &node-versions ["22.18", 22, 24]
+    steps: &test-steps
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
@@ -161,3 +162,18 @@ jobs:
         if: needs.changes.outputs.docs_only != 'true'
         working-directory: examples/basic-server
         run: npm test
+
+  # The macOS jobs run one after another. One that fails or gets no runner does not stop the next.
+  test-macos:
+    needs: changes
+    if: ${{ !cancelled() }}
+    name: test (${{ matrix.os }}, node ${{ matrix.node }})
+    runs-on: ${{ needs.changes.outputs.docs_only == 'true' && 'ubuntu-24.04' || matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        os: [macos-15]
+        node: *node-versions
+    steps: *test-steps
