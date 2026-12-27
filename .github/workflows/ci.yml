@@ -24,8 +24,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
 
 jobs:
-  # Whether only documents changed (the list is in the script). If this job fails, its output is
-  # empty and `test` runs everything.
+  # Whether only documents changed (the list is in the script). The test jobs skip nothing unless
+  # this job succeeded and says `true`.
   changes:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -54,8 +54,10 @@ jobs:
     needs: changes
     if: ${{ !cancelled() }}
     name: test (${{ matrix.os }}, node ${{ matrix.node }})
-    runs-on: ${{ needs.changes.outputs.docs_only == 'true' && 'ubuntu-24.04' || matrix.os }}
+    runs-on: ${{ needs.changes.result == 'success' && needs.changes.outputs.docs_only == 'true' && 'ubuntu-24.04' || matrix.os }}
     timeout-minutes: 20
+    env: &test-env
+      DOCS_ONLY: ${{ needs.changes.result == 'success' && needs.changes.outputs.docs_only == 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -71,16 +73,16 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: needs.changes.outputs.docs_only != 'true'
+        if: env.DOCS_ONLY != 'true'
         with:
           node-version: ${{ matrix.node }}
           package-manager-cache: false
       - run: npm ci
-        if: needs.changes.outputs.docs_only != 'true'
+        if: env.DOCS_ONLY != 'true'
       # oxlint's correctness rules (.oxlintrc.json), warnings included. In every test job, so it
       # is part of the required checks.
       - run: npm run lint
-        if: needs.changes.outputs.docs_only != 'true'
+        if: env.DOCS_ONLY != 'true'
       # Every tracked file against .editorconfig: charset, line endings, final newline, trailing
       # whitespace and indentation. Formatting is the same on every system, so Linux only (a
       # Windows checkout may have CRLF line endings), and it runs for documents too. The binary is
@@ -104,16 +106,16 @@ jobs:
           "$RUNNER_TEMP/editorconfig-checker/editorconfig-checker" --version
           "$RUNNER_TEMP/editorconfig-checker/editorconfig-checker" -format github-actions
       - run: npm run typecheck
-        if: needs.changes.outputs.docs_only != 'true'
+        if: env.DOCS_ONLY != 'true'
       # 100% lines, statements, functions and branches in every file under src/, each file on
       # its own (c8, configured in .c8rc.json). A file no test loads counts, at 0%.
       - run: npm run test:coverage
-        if: needs.changes.outputs.docs_only != 'true'
+        if: env.DOCS_ONLY != 'true'
       - run: npm run build
-        if: needs.changes.outputs.docs_only != 'true'
+        if: env.DOCS_ONLY != 'true'
       # The published tarball holds dist/ and the documents in package.json "files", nothing else.
       - name: Package contents
-        if: needs.changes.outputs.docs_only != 'true'
+        if: env.DOCS_ONLY != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -129,7 +131,7 @@ jobs:
       # clean tree each time) give the same tarball, byte for byte. One system is enough; the
       # README says how to compare a release's files with the package on npm.
       - name: Reproducible package
-        if: matrix.os == 'ubuntu-24.04' && needs.changes.outputs.docs_only != 'true'
+        if: matrix.os == 'ubuntu-24.04' && env.DOCS_ONLY != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -146,20 +148,20 @@ jobs:
           fi
       # The built package resolves through its own exports map.
       - name: Exports smoke test
-        if: needs.changes.outputs.docs_only != 'true'
+        if: env.DOCS_ONLY != 'true'
         run: node -e "Promise.all(['mcp-frontdesk','mcp-frontdesk/experimental','mcp-frontdesk/testing'].map((m) => import(m))).then((ms) => console.log(ms.map((m) => Object.keys(m).length)))"
       # The example server against the package built above (its mcp-frontdesk dependency
       # links to this checkout), driven end to end by the official MCP SDK client.
       - name: Example server, install
-        if: needs.changes.outputs.docs_only != 'true'
+        if: env.DOCS_ONLY != 'true'
         working-directory: examples/basic-server
         run: npm ci
       - name: Example server, typecheck
-        if: needs.changes.outputs.docs_only != 'true'
+        if: env.DOCS_ONLY != 'true'
         working-directory: examples/basic-server
         run: npm run typecheck
       - name: Example server, end-to-end test
-        if: needs.changes.outputs.docs_only != 'true'
+        if: env.DOCS_ONLY != 'true'
         working-directory: examples/basic-server
         run: npm test
 
@@ -168,8 +170,9 @@ jobs:
     needs: changes
     if: ${{ !cancelled() }}
     name: test (${{ matrix.os }}, node ${{ matrix.node }})
-    runs-on: ${{ needs.changes.outputs.docs_only == 'true' && 'ubuntu-24.04' || matrix.os }}
+    runs-on: ${{ needs.changes.result == 'success' && needs.changes.outputs.docs_only == 'true' && 'ubuntu-24.04' || matrix.os }}
     timeout-minutes: 20
+    env: *test-env
     strategy:
       fail-fast: false
       max-parallel: 1
