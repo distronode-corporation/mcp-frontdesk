@@ -11,10 +11,13 @@ name: Public hygiene
 # matched text). The rules and the workflow are in distronode-corporation/.github, under
 # `.github/public-hygiene/` and `.github/workflows/public-hygiene.yml`.
 #
-# Not a required check. Nothing from this repository is checked out or run. The `pin`
-# job fails until the pin below is a commit on that repository's main.
+# Not a required check. Privileged pull request runs use `pull_request_target`, so GitHub
+# loads this workflow from the base branch rather than the pull request. Nothing from this
+# repository is checked out or run. The `pin` job fails until the pin below is a commit on
+# that repository's main.
 on:
-  pull_request:
+  pull_request_target:
+    branches: [main]
     types: [opened, edited, reopened, synchronize]
   issues:
     types: [opened, edited]
@@ -49,7 +52,8 @@ jobs:
       discussions: write # read a discussion; keep the one comment on it
       security-events: write # the zizmor job's SARIF upload to code scanning
     uses: distronode-corporation/.github/.github/workflows/public-hygiene.yml@6533e356c71e4fbabb2e08de2809741db5746785 # v1.5.5
-    # The one secret the check uses, mapped by name (never `inherit`). Empty on a fork's
-    # pull request; the check then skips only its `internal-name` rule.
+    # The one secret the check uses, mapped by name (never `inherit`). Keep it empty for a
+    # fork's pull request, as it was under `pull_request`; the check then skips only its
+    # `internal-name` rule.
     secrets:
-      PUBLIC_HYGIENE_DENYLIST_KEY: ${{ secrets.PUBLIC_HYGIENE_DENYLIST_KEY }}
+      PUBLIC_HYGIENE_DENYLIST_KEY: ${{ (github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository) && secrets.PUBLIC_HYGIENE_DENYLIST_KEY || '' }}

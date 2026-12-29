@@ -17,16 +17,18 @@ name: Dependabot auto-merge
 # security update to a development dependency has the same type as a routine one but no
 # group (dependabot.yml).
 #
-# The trigger is `pull_request` and must never become `pull_request_target`: that event runs
-# with a write token and repository secrets in the base branch's context while the head is
-# untrusted.
+# The `pull_request_target` trigger is deliberate: GitHub loads this workflow from the base
+# branch, so a pull request cannot remove the Dependabot guard or replace the steps before
+# receiving the write token. The job must continue to avoid checking out or running head
+# content because that content is untrusted.
 #
 # Two settings live outside this file: `dependabot/fetch-metadata` must be on the
 # organization's Actions allow-list, and the repository's "Allow auto-merge" setting must be
 # on, or `gh pr merge --auto` exits non-zero. The branch rules are a third, which is why the
 # job reads them instead of assuming them.
 on:
-  pull_request:
+  pull_request_target:
+    branches: [main]
 
 # Nothing at the top level, so a job added later starts with no token scope at all.
 permissions: {}

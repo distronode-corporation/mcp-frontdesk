@@ -7,12 +7,12 @@
 rules:
   dangerous-triggers:
     ignore:
-      # public-hygiene.yml line 17 is its `issue_comment` trigger, which it needs: its job is to
-      # check comment text. The workflow's top-level permissions are `{}`; its one job is granted
-      # issues, pull-requests and discussions write (to keep the check's one comment on the
-      # thread) and security-events write (the SARIF upload), and passes them only to the
-      # organization's reusable check, pinned by commit. That check checks out its own
-      # repository at that commit and nothing of this one, runs nothing from this repository,
-      # and reads the thread's text through the API. Only that one finding is exempt: any other
-      # dangerous trigger, in this file or any other, is still reported.
-      - public-hygiene.yml:17
+      # These `pull_request_target` triggers load their definitions from main. Top-level
+      # permissions are `{}`, and none checks out or runs pull request content. Public hygiene
+      # and review threads call the organization's reusable checks pinned by commit; those
+      # checks check out their own repository and use the API. Dependabot auto-merge reads API
+      # metadata, repeats its eligibility conditions at the write step, and requires live branch
+      # rules. Only these exact trigger lines are exempt; other dangerous triggers are reported.
+      - public-hygiene.yml:19
+      - review-threads.yml:22
+      - dependabot-auto-merge.yml:30
