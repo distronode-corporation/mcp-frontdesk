@@ -21,13 +21,19 @@
     "SECURITY.md"
   ],
   "rules": [
-    "`mcp-frontdesk` needs Node.js 22.18 or newer and is ESM. It does the OAuth part only and does not speak MCP: call `await frontdesk.authenticate(request)` on the MCP route, return `auth.response` when `auth.ok` is false, and serve the protocol with the official MCP SDK behind it.",
-    "`issuer` and `resource` must be canonical URLs: https, lower-case scheme and host, no trailing slash, query or fragment. Plain http is accepted only on `localhost`, `127.0.0.1` or `[::1]`. Do not list `offline_access` in `scopes`: it is recognised without being listed, and listing it makes `createFrontdesk` throw.",
+    "`mcp-frontdesk` needs Node.js 22.18 or newer and is ESM. It does the OAuth part only and does not speak MCP: serve the protocol with the official MCP SDK behind it.",
+    "On the MCP route call `await frontdesk.authenticate(request)`, and return `auth.response` when `auth.ok` is false.",
+    "`issuer` and `resource` must be canonical URLs: https, lower-case scheme and host, no trailing slash, query or fragment. Plain http is accepted only on `localhost`, `127.0.0.1` or `[::1]`.",
+    "Do not list `offline_access` in `scopes`: it is recognised without being listed, and listing it makes `createFrontdesk` throw.",
     "`clientIdHosts` takes bare lower-case host names such as `client.example.com`: no scheme, port, path or wildcard. Claude's hosts and callbacks are never allowed by default; spread `...claudeClients` into the `createFrontdesk` config to accept them.",
-    "When `checkAuthorizeRequest` fails with `kind === \"page\"`, show an error page and never redirect: the client or its `redirect_uri` is not verified. Call `frontdesk.approve` only on the POST of your own consent form, after your own CSRF check, and never on a page load.",
-    "`MemoryCodeStore` and `MemoryGrantStore` work for one process and lose everything on restart. For anything else implement `CodeStore` and `GrantStore` with an atomic `take` and `rotate`, and run `codeStoreContract` and `grantStoreContract` from `mcp-frontdesk/testing` against them.",
-    "Call `generateSigningJwk()` once, keep the result in a secret store and pass it to `keyProviderFromJwk`; it must be an EC P-256 private JWK with a `kid`. Do not generate a key at each start: tokens signed with the old one stop verifying. To rotate, pass `{ previous: [publicJwk(oldJwk)] }` as the second argument.",
-    "There is no dynamic client registration, JWKS endpoint, `client_secret` or `client_credentials` grant, so do not write code that registers a client or fetches keys. Clients identify themselves with an https `client_id` URL that serves a Client ID Metadata Document.",
+    "When `checkAuthorizeRequest` fails with `kind === \"page\"`, show an error page and never redirect: the client or its `redirect_uri` is not verified.",
+    "Call `frontdesk.approve` only on the POST of your own consent form, after your own CSRF check, and never on a page load.",
+    "`MemoryCodeStore` and `MemoryGrantStore` work for one process and lose everything on restart. For anything else implement `CodeStore` and `GrantStore` with an atomic `take` and `rotate`.",
+    "Run `codeStoreContract` and `grantStoreContract` from `mcp-frontdesk/testing` against your own `CodeStore` and `GrantStore`.",
+    "Call `generateSigningJwk()` once, keep the result in a secret store and pass it to `keyProviderFromJwk`; it must be an EC P-256 private JWK with a `kid`.",
+    "Do not generate a signing key at each start: tokens signed with the old one stop verifying. To rotate, pass `{ previous: [publicJwk(oldJwk)] }` as the second argument of `keyProviderFromJwk`.",
+    "There is no dynamic client registration, JWKS endpoint, `client_secret` or `client_credentials` grant, so do not write code that registers a client or fetches keys.",
+    "Clients identify themselves with an https `client_id` URL that serves a Client ID Metadata Document.",
     "`revokeGrant(subject, familyId)` takes effect at the next refresh. An access token that is already issued keeps working until it expires, 10 minutes by default, so do not present a revoke as an immediate cut-off."
   ]
 }
