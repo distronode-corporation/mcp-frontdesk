@@ -23,7 +23,7 @@
   "rules": [
     "`mcp-frontdesk` needs Node.js 22.18 or newer and is ESM. It does the OAuth part only and does not speak MCP: serve the protocol with the official MCP SDK behind it.",
     "On the MCP route call `await frontdesk.authenticate(request)`, and return `auth.response` when `auth.ok` is false.",
-    "`issuer` and `resource` must be canonical URLs: https, lower-case scheme and host, no trailing slash, query or fragment. Plain http is accepted only on `localhost`, `127.0.0.1` or `[::1]`.",
+    "`issuer` and `resource` must be canonical URLs: https, lower-case scheme and host, no query, fragment or slash after a bare host. Plain http is accepted only on `localhost`, `127.0.0.1` or `[::1]`.",
     "Do not list `offline_access` in `scopes`: it is recognised without being listed, and listing it makes `createFrontdesk` throw.",
     "`clientIdHosts` takes bare lower-case host names such as `client.example.com`: no scheme, port, path or wildcard. Claude's hosts and callbacks are never allowed by default; spread `...claudeClients` into the `createFrontdesk` config to accept them.",
     "When `checkAuthorizeRequest` fails with `kind === \"page\"`, show an error page and never redirect: the client or its `redirect_uri` is not verified.",
