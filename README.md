@@ -76,6 +76,15 @@ The two work together: mcp-frontdesk's `authenticate` gates the route, and the S
 npm install mcp-frontdesk
 ```
 
+First make a signing key, once, and keep it in your secret store. Never commit it:
+
+```ts
+import { generateSigningJwk } from "mcp-frontdesk";
+console.log(JSON.stringify(await generateSigningJwk())); // a P-256 private JWK
+```
+
+Then build the server. Here the key comes from an environment variable:
+
 ```ts
 import {
   claudeClients,
@@ -84,6 +93,8 @@ import {
   MemoryCodeStore,
   MemoryGrantStore,
 } from "mcp-frontdesk";
+
+const signingJwk = JSON.parse(process.env.SIGNING_JWK!);
 
 const frontdesk = createFrontdesk({
   ...claudeClients, // Claude's client hosts and callbacks; leave it out to accept only your own clients
@@ -94,7 +105,7 @@ const frontdesk = createFrontdesk({
   authorizationEndpoint: "/authorize",
   tokenEndpoint: "/token",
   allowedOrigins: [],
-  keys: await keyProviderFromJwk(signingJwk), // a P-256 private JWK from your secret store
+  keys: await keyProviderFromJwk(signingJwk), // to change the key later, see Key rotation
   codeStore: new MemoryCodeStore(), // single process only; see Storage
   grantStore: new MemoryGrantStore(),
 });
@@ -144,13 +155,6 @@ async function consent(request: Request): Promise<Response> {
 
 `approve` checks the whole request again and mints a single-use code. Nothing is minted on a
 page load.
-
-To make a key for development:
-
-```ts
-import { generateSigningJwk } from "mcp-frontdesk";
-const signingJwk = await generateSigningJwk(); // store it as a secret; never commit it
-```
 
 ## Install, uninstall and verify
 
@@ -213,6 +217,8 @@ checking files out with CRLF line endings, which would make every text file diff
 | `authenticate(request, { requiredScopes? })` | The bearer gate for the MCP route. |
 | `unauthorized(presented)` / `insufficientScope(scopes)` | The challenges, for a host that refuses on its own. |
 
+`bearerTokenFrom(header)`, a separate export, returns the token of an `Authorization: Bearer` header, or null; it does not verify the token.
+
 ## Configuration
 
 `createFrontdesk(config)` checks the config once and throws `FrontdeskConfigError` for anything
@@ -252,6 +258,25 @@ Optional:
 `claudeClients` is a named preset, never applied unless you spread it in: the hosts `claude.ai`
 and `claude.com`, the callbacks `https://claude.ai/api/mcp/auth_callback` and
 `https://claude.com/api/mcp/auth_callback`, and loopback redirects for Claude Code.
+
+### Key rotation
+
+Make a new key with `generateSigningJwk()`, sign with it, and keep accepting the old one:
+
+```ts
+import { keyProviderFromJwk, publicJwk } from "mcp-frontdesk";
+
+const keys = await keyProviderFromJwk(newJwk, { previous: [publicJwk(oldJwk)] });
+```
+
+`previous` takes public keys only, and each key needs its own `kid`. Remove the old key once every
+token it signed has expired: one access-token lifetime (`ttl.accessToken`, 10 minutes by default)
+after the last process stopped signing with it. If the old key leaked, leave it out at once: its
+access tokens are then refused, and clients refresh. Refresh tokens are not signed with this key,
+so nobody has to sign in again.
+
+With several processes, first add the new public key to `previous` everywhere, and only then sign
+with it. Otherwise a process that does not know the new key refuses its tokens.
 
 ## Storage
 
