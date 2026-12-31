@@ -222,6 +222,8 @@ describe("discovery documents", () => {
     const options = h.fd.handleDiscovery(new Request(url, { method: "OPTIONS" }))!;
     assert.equal(options.status, 204);
     assert.equal(options.headers.get("access-control-allow-methods"), "GET");
+    // MCP clients send this header with discovery, and it makes a browser ask first.
+    assert.equal(options.headers.get("access-control-allow-headers"), "MCP-Protocol-Version");
     const post = h.fd.handleDiscovery(new Request(url, { method: "POST" }))!;
     assert.equal(post.status, 405);
     assert.equal(post.headers.get("allow"), "GET, HEAD, OPTIONS");

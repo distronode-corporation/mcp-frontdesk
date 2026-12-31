@@ -79,7 +79,11 @@ export function createDiscovery(config: ResolvedConfig) {
       "Cache-Control": "public, max-age=3600",
       "Access-Control-Allow-Origin": "*",
     };
-    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...headers, "Access-Control-Allow-Methods": "GET" } });
+    if (request.method === "OPTIONS") {
+      // MCP clients name their protocol version on every request, discovery included.
+      const allow = { "Access-Control-Allow-Methods": "GET", "Access-Control-Allow-Headers": "MCP-Protocol-Version" };
+      return new Response(null, { status: 204, headers: { ...headers, ...allow } });
+    }
     if (request.method !== "GET" && request.method !== "HEAD") {
       return Response.json({ error: "method_not_allowed" }, { status: 405, headers: { Allow: "GET, HEAD, OPTIONS" } });
     }

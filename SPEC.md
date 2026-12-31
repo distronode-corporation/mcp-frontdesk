@@ -45,7 +45,8 @@ What the code and tests implement. Reasons for the choices are in [DECISIONS.md]
   `scopes_supported` (resource scopes plus `offline_access`),
   `authorization_response_iss_parameter_supported: true`.
 - Served with `application/json`, `Cache-Control: public, max-age=3600` and
-  `Access-Control-Allow-Origin: *`. HEAD and OPTIONS are answered; other methods get 405.
+  `Access-Control-Allow-Origin: *`. HEAD and OPTIONS are answered, and OPTIONS allows the
+  `MCP-Protocol-Version` request header; other methods get 405.
 
 ## Authorization request
 

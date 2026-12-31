@@ -10,6 +10,8 @@ All notable changes to this project are documented here. The format follows
 
 - The example server works in a browser. Its sign-in and consent forms used to answer
   "Sign-in failed." and "This form did not come from this server." there.
+- MCP clients that run in a browser can read the discovery documents while sending the
+  `MCP-Protocol-Version` header: the preflight answer now allows it.
 
 ### Changed
 
