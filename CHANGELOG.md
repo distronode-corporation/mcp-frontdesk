@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Development tools: minimatch 11.0.26 and glob 15.0.14. They come with c8, which measures the
+  test coverage. The package installs neither, so nothing changes for anyone who uses it.
+- The checks on `main` run on Linux and Windows. Pull requests, the merge queue and releases still
+  run on macOS too.
+
 ## [0.2.0] - 2026-12-26
 
 A server that cannot read its key says so instead of refusing the token, expired connections
