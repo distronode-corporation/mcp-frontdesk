@@ -12,6 +12,10 @@
     "pkce",
     "claude"
   ],
+  "homepage": "https://github.com/distronode-corporation/mcp-frontdesk#readme",
+  "bugs": {
+    "url": "https://github.com/distronode-corporation/mcp-frontdesk/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/distronode-corporation/mcp-frontdesk.git"
