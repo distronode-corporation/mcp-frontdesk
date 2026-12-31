@@ -166,9 +166,12 @@ jobs:
         run: npm test
 
   # The macOS jobs run one after another. One that fails or gets no runner does not stop the next.
+  # A push to main leaves them out. The merge queue has just passed them on the same commit, and
+  # macOS is the system GitHub runs out of: a push that got no machine turned main red with nothing
+  # wrong in it. A release's tag runs all nine jobs.
   test-macos:
     needs: changes
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
     name: test (${{ matrix.os }}, node ${{ matrix.node }})
     runs-on: ${{ needs.changes.result == 'success' && needs.changes.outputs.docs_only == 'true' && 'ubuntu-24.04' || matrix.os }}
     timeout-minutes: 20
