@@ -114,6 +114,28 @@ function hiddenFields(html: string): Record<string, string> {
   return fields;
 }
 
+/**
+ * The Origin a browser sends when the page in `page`, opened at `origin`, posts a form back to
+ * `origin` (Fetch standard, "append a request `Origin` header"): the page's own origin, or `null`
+ * when its Referrer-Policy is `no-referrer`. A browser takes its default policy when there is none.
+ */
+function browserFormOrigin(page: Response, origin: string): string {
+  return page.headers.get("referrer-policy") === "no-referrer" ? "null" : origin;
+}
+
+/** Press a button of the page's only form, as a browser would: its action, its fields, its Origin. */
+async function submitForm(page: Response, origin: string, fields: Record<string, string>, cookie?: string): Promise<Response> {
+  assert.equal(page.headers.get("referrer-policy"), "same-origin");
+  const html = await page.text();
+  const actions = [...html.matchAll(/<form method="post" action="([^"]+)">/g)].map((match) => match[1]!);
+  assert.equal(actions.length, 1, "the page has one form");
+  const init = form({ ...hiddenFields(html), ...fields });
+  return fetch(new URL(actions[0]!, origin), {
+    ...init,
+    headers: { ...init.headers, Origin: browserFormOrigin(page, origin), ...(cookie ? { Cookie: cookie } : {}) },
+  });
+}
+
 interface Discovered {
   authorizationEndpoint: string;
   tokenEndpoint: string;
@@ -491,6 +513,7 @@ describe("the example server, end to end", () => {
 
       // Signing in from that page works; from a foreign page it does not.
       assert.equal((await post("/signin", { account: "user-1", next }, { Origin: "http://attacker.example.com" })).status, 400);
+      assert.equal((await post("/signin", { account: "user-1", next }, { Origin: "null" })).status, 400);
       const signedIn = await post("/signin", { account: "user-1", next }, { Origin: localhost });
       assert.equal(signedIn.status, 303);
       assert.match(signedIn.cookie ?? "", /^demo_session=/);
@@ -503,6 +526,7 @@ describe("the example server, end to end", () => {
       // Approving from a foreign page is refused; from the localhost page it mints a code.
       const answer = (origin: string) => post(authorize.pathname, { ...fields, decision: "approve" }, { Cookie: signedIn.cookie!, Origin: origin });
       assert.equal((await answer("http://attacker.example.com")).status, 403);
+      assert.equal((await answer("null")).status, 403);
       const approved = await answer(localhost);
       assert.equal(approved.status, 302);
       const back = new URL(approved.location!);
@@ -515,6 +539,39 @@ describe("the example server, end to end", () => {
         headers: { "Content-Type": "application/x-www-form-urlencoded", Origin: example.origin },
       });
       assert.equal(local.status, 303);
+    } finally {
+      await example.close();
+    }
+  });
+
+  it("every form works from a browser, which picks the Origin it sends by the page's Referrer-Policy", async () => {
+    const example = await start();
+    try {
+      const authorize = new URL("/authorize", example.origin);
+      authorize.search = new URLSearchParams({
+        response_type: "code",
+        client_id: CLIENT_ID,
+        redirect_uri: REDIRECT_URI,
+        code_challenge: pkce().challenge,
+        code_challenge_method: "S256",
+        state: "browser-state",
+        resource: example.resource,
+      }).toString();
+
+      const signedIn = await submitForm(await fetch(authorize), example.origin, { account: "user-1" });
+      assert.equal(signedIn.status, 303, "the sign-in form");
+      const cookie = signedIn.headers.getSetCookie()[0]!.split(";")[0]!;
+
+      // Both buttons of the consent form.
+      for (const [decision, answered] of [["approve", "code"], ["deny", "error"]] as const) {
+        const consentPage = await fetch(new URL(signedIn.headers.get("location")!, example.origin), { headers: { Cookie: cookie } });
+        const answer = await submitForm(consentPage, example.origin, { decision }, cookie);
+        assert.equal(answer.status, 302, `the consent form, ${decision}`);
+        const back = new URL(answer.headers.get("location")!);
+        assert.equal(`${back.origin}${back.pathname}`, REDIRECT_URI);
+        assert.equal(back.searchParams.get("state"), "browser-state");
+        assert.ok(back.searchParams.get(answered));
+      }
     } finally {
       await example.close();
     }

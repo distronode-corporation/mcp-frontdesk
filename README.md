@@ -217,6 +217,10 @@ checking files out with CRLF line endings, which would make every text file diff
 | `authenticate(request, { requiredScopes? })` | The bearer gate for the MCP route. |
 | `unauthorized(presented)` / `insufficientScope(scopes)` | The challenges, for a host that refuses on its own. |
 
+The gate's refusals, the 401 included, carry no CORS headers: for clients that run in a browser, your
+host answers the preflight of the MCP route and adds `Access-Control-Allow-Origin` and
+`Access-Control-Expose-Headers: WWW-Authenticate` to what the gate returns.
+
 `bearerTokenFrom(header)`, a separate export, returns the token of an `Authorization: Bearer` header, or null; it does not verify the token.
 
 ## Configuration

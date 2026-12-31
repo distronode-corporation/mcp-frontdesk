@@ -15,16 +15,18 @@ export function escapeHtml(value: string): string {
 }
 
 /**
- * No framing (clickjacking), no script, no referrer. There is no `form-action`
- * directive: browsers apply it to the redirect after a submit, and the consent
- * form's answer redirects to the client.
+ * No framing (clickjacking), no script, no referrer to another site. The policy
+ * is not `no-referrer`: with that one a browser posts these forms with
+ * `Origin: null`, which the server refuses. There is no `form-action` directive:
+ * browsers apply it to the redirect after a submit, and the consent form's
+ * answer redirects to the client.
  */
 const PAGE_HEADERS = {
   "Content-Type": "text/html; charset=utf-8",
   "Cache-Control": "no-store",
   "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
   "X-Frame-Options": "DENY",
-  "Referrer-Policy": "no-referrer",
+  "Referrer-Policy": "same-origin",
 };
 
 function page(title: string, body: string, status = 200, headers: Record<string, string> = {}): Response {
