@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The example server works in a browser. Its sign-in and consent forms used to answer
+  "Sign-in failed." and "This form did not come from this server." there.
+
 ### Changed
 
 - Development tools: minimatch 11.0.26 and glob 15.0.14. They come with c8, which measures the
