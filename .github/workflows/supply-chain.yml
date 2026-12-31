@@ -12,7 +12,7 @@ name: Supply chain
 # Two lockfiles: the package's own, and the example server's (examples/basic-server), which
 # is never published but is what people copy.
 #
-# The workflows themselves are checked by zizmor in public-hygiene.yml.
+# The workflows themselves are checked by zizmor in zizmor.yml.
 on:
   push:
     branches: [main]
