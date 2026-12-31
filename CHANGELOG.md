@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The npm page links to the README and to the issue tracker (#31).
+
 ### Changed
 
 - Development tools: minimatch 11.0.26 and glob 15.0.14. They come with c8, which measures the
