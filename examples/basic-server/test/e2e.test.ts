@@ -125,6 +125,7 @@ function browserFormOrigin(page: Response, origin: string): string {
 
 /** Press a button of the page's only form, as a browser would: its action, its fields, its Origin. */
 async function submitForm(page: Response, origin: string, fields: Record<string, string>, cookie?: string): Promise<Response> {
+  assert.equal(page.headers.get("referrer-policy"), "same-origin");
   const html = await page.text();
   const actions = [...html.matchAll(/<form method="post" action="([^"]+)">/g)].map((match) => match[1]!);
   assert.equal(actions.length, 1, "the page has one form");
@@ -512,6 +513,7 @@ describe("the example server, end to end", () => {
 
       // Signing in from that page works; from a foreign page it does not.
       assert.equal((await post("/signin", { account: "user-1", next }, { Origin: "http://attacker.example.com" })).status, 400);
+      assert.equal((await post("/signin", { account: "user-1", next }, { Origin: "null" })).status, 400);
       const signedIn = await post("/signin", { account: "user-1", next }, { Origin: localhost });
       assert.equal(signedIn.status, 303);
       assert.match(signedIn.cookie ?? "", /^demo_session=/);
@@ -524,6 +526,7 @@ describe("the example server, end to end", () => {
       // Approving from a foreign page is refused; from the localhost page it mints a code.
       const answer = (origin: string) => post(authorize.pathname, { ...fields, decision: "approve" }, { Cookie: signedIn.cookie!, Origin: origin });
       assert.equal((await answer("http://attacker.example.com")).status, 403);
+      assert.equal((await answer("null")).status, 403);
       const approved = await answer(localhost);
       assert.equal(approved.status, 302);
       const back = new URL(approved.location!);
