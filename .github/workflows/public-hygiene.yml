@@ -42,7 +42,7 @@ permissions: {}
 # One run per thread at a time, so two runs never write the comment at once. Each run
 # reads the whole thread, so a queued run that is superseded loses nothing.
 concurrency:
-  group: public-hygiene-${{ github.event.release.id && format('release-{0}', github.event.release.id) || github.event.pull_request.number || github.event.issue.number || github.event.discussion.number }}
+  group: public-hygiene-${{ github.event.release.id && format('release-{0}', github.event.release.id) || github.event.pull_request.number || github.event.issue.number || github.event.discussion.number }}${{ startsWith(github.event_name, 'pull_request') && github.event_name != 'pull_request_target' && github.event.pull_request.head.repo.full_name != github.repository && '-fork' || '' }}
   cancel-in-progress: false
 
 jobs:
@@ -57,7 +57,7 @@ jobs:
       # it. That job runs for `pull_request` only, so here it is always skipped: zizmor.yml
       # does its work.
       security-events: write
-    uses: distronode-corporation/.github/.github/workflows/public-hygiene.yml@6533e356c71e4fbabb2e08de2809741db5746785 # v1.5.5
+    uses: distronode-corporation/.github/.github/workflows/public-hygiene.yml@ea2ada26f6318029a3fbe42d4cc79d06bf9f3826 # v1.5.6
     # The one secret the check uses, mapped by name (never `inherit`). A fork's
     # `pull_request_target` run gets it too, as an `issue_comment` run on that pull request
     # always did: only the pinned check sees it, and nothing of the pull request runs here.
