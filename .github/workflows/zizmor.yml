@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: Distronode Corporation
+#
+# SPDX-License-Identifier: Apache-2.0
+
+name: zizmor
+
+# Static analysis of this repository's own workflows, on every pull request. It is not part
+# of public-hygiene.yml, whose pull request runs belong to main and would read main's files
+# and not the changed ones.
+#
+# Advisory: the findings go to code scanning (the Security tab and the pull request's changed
+# lines), and the job does not fail on them. zizmor reads the files through the API at the
+# pull request's merge commit, so nothing is checked out or run. Its settings are in
+# .github/zizmor.yml, whose line numbers belong to the zizmor version below.
+on:
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: zizmor-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  zizmor:
+    # Not for a fork, whose token cannot upload the findings, nor for Dependabot.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read # the workflows, through the API
+      security-events: write # the findings, to code scanning
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          version: 1.31.1
+          inputs: ${{ github.repository }}@${{ github.sha }}
+          advanced-security: true

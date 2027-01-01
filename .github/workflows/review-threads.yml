@@ -11,16 +11,23 @@ name: Review threads
 #
 # The verdict is the commit status `review-threads` on the pull request's head commit,
 # for a ruleset to require. The job (`review threads / record`) is not the check to
-# require: it fails when it could not read or write, and on a fork's pull request when it
-# finds an unresolved thread. A fork's run gets a read-only token, so it cannot write the
-# status; failing its job shows the new thread at once, and that red job can stay until
-# the next event, after the scheduled run has written the status.
+# require: it fails when it could not read or write, and after a review on a fork's pull
+# request when it finds an unresolved thread. Such a review run gets a read-only token, so
+# it cannot write the status; failing its job shows the new thread at once, and that red
+# job can stay until the next event, after another run has written the status.
 # GitHub has no workflow event for a thread being resolved, so the scheduled run
 # re-evaluates every open pull request and turns a resolved one green.
 #
+# When a pull request is opened or updated, GitHub takes this file from main
+# (`pull_request_target`) and not from the pull request, and the run can write the status on
+# a fork's pull request too. The pinned workflow does not know that event by name and does
+# what the scheduled run does: it writes the status of every open pull request. An Actions
+# policy must allow the event for this file: GitHub blocks it in public repositories by
+# default.
+#
 # Nothing from this repository is checked out or run.
 on:
-  pull_request:
+  pull_request_target:
     types: [opened, synchronize, reopened, ready_for_review]
   pull_request_review:
     types: [submitted, dismissed]
@@ -32,10 +39,10 @@ on:
 
 permissions: {}
 
-# One run per pull request at a time (and one sweep), so the newest queued run reads the
+# One run per pull request at a time, and one sweep (`pull_request_target` sweeps too), so the newest queued run reads the
 # newest state. Each run reads every thread, so a superseded queued run loses nothing.
 concurrency:
-  group: review-threads-${{ github.event.pull_request.number || 'all' }}
+  group: review-threads-${{ github.event_name != 'pull_request_target' && github.event.pull_request.number || 'all' }}
   cancel-in-progress: false
 
 jobs:

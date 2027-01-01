@@ -7,12 +7,18 @@
 rules:
   dangerous-triggers:
     ignore:
-      # public-hygiene.yml line 17 is its `issue_comment` trigger, which it needs: its job is to
-      # check comment text. The workflow's top-level permissions are `{}`; its one job is granted
-      # issues, pull-requests and discussions write (to keep the check's one comment on the
-      # thread) and security-events write (the SARIF upload), and passes them only to the
-      # organization's reusable check, pinned by commit. That check checks out its own
-      # repository at that commit and nothing of this one, runs nothing from this repository,
-      # and reads the thread's text through the API. Only that one finding is exempt: any other
-      # dangerous trigger, in this file or any other, is still reported.
-      - public-hygiene.yml:17
+      # The `pull_request_target` triggers of three workflows, and public-hygiene.yml's
+      # `issue_comment` trigger, which it needs because its job is to check comment text. With
+      # either event GitHub takes the workflow from main. Each file's top-level permissions are
+      # `{}`, and none of them checks out or runs anything of the pull request:
+      #   - public-hygiene.yml and review-threads.yml pass their token only to the organization's
+      #     reusable checks, pinned by commit. Those check out their own repository at that
+      #     commit, and read the pull request's text through the API.
+      #   - dependabot-auto-merge.yml checks out nothing and works through the API.
+      # Only these lines are exempt: any other dangerous trigger, in these files or any other, is
+      # still reported. The numbers are the lines zizmor names, at the version zizmor.yml in
+      # `workflows/` runs (older versions name others), so an edit above a trigger moves them.
+      - dependabot-auto-merge.yml:31
+      - public-hygiene.yml:23
+      - public-hygiene.yml:27
+      - review-threads.yml:30

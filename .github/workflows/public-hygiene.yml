@@ -11,10 +11,16 @@ name: Public hygiene
 # matched text). The rules and the workflow are in distronode-corporation/.github, under
 # `.github/public-hygiene/` and `.github/workflows/public-hygiene.yml`.
 #
-# Not a required check. Nothing from this repository is checked out or run. The `pin`
-# job fails until the pin below is a commit on that repository's main.
+# Not a required check. Nothing from this repository is checked out or run.
+#
+# When a pull request is opened or updated, GitHub takes this file from main
+# (`pull_request_target`) and not from the pull request. So a change to this file is first
+# used after its merge, and the `pin` job, which fails while the pin below is not a commit
+# on that repository's main, reads the pin that main has. Check a new pin by hand before
+# merging it; zizmor.yml compares it with the version named after it. An Actions policy must
+# allow the event for this file: GitHub blocks it in public repositories by default.
 on:
-  pull_request:
+  pull_request_target:
     types: [opened, edited, reopened, synchronize]
   issues:
     types: [opened, edited]
@@ -47,9 +53,15 @@ jobs:
       issues: write # read the thread; keep the one comment on an issue or pull request
       pull-requests: write # reviews, review comments and commits; the one comment on a pull request
       discussions: write # read a discussion; keep the one comment on it
-      security-events: write # the zizmor job's SARIF upload to code scanning
+      # The called file's zizmor job asks for this, and GitHub refuses the whole run without
+      # it. That job runs for `pull_request` only, so here it is always skipped: zizmor.yml
+      # does its work.
+      security-events: write
     uses: distronode-corporation/.github/.github/workflows/public-hygiene.yml@6533e356c71e4fbabb2e08de2809741db5746785 # v1.5.5
-    # The one secret the check uses, mapped by name (never `inherit`). Empty on a fork's
-    # pull request; the check then skips only its `internal-name` rule.
+    # The one secret the check uses, mapped by name (never `inherit`). A fork's
+    # `pull_request_target` run gets it too, as an `issue_comment` run on that pull request
+    # always did: only the pinned check sees it, and nothing of the pull request runs here.
+    # Without it such a run skips the `internal-name` rule and, now that it can write, would
+    # overwrite a comment that names a finding of that rule with "nothing matches any more".
     secrets:
       PUBLIC_HYGIENE_DENYLIST_KEY: ${{ secrets.PUBLIC_HYGIENE_DENYLIST_KEY }}
