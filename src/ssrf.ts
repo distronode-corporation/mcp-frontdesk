@@ -16,7 +16,8 @@
  *     system resolver by default), and refused if ANY address is loopback,
  *     private, link-local, site-local, shared, reserved, documentation, multicast,
  *     the deprecated 6to4 relay anycast and ORCHIDv1 blocks, or an IPv6 form that
- *     embeds one of those IPv4 addresses;
+ *     embeds one of those IPv4 addresses (the network's own NAT64 prefixes are
+ *     recognised when the config names them);
  *   - the fetch then connects to exactly those addresses (see pinned-get.ts),
  *     so a second lookup at connect time cannot rebind the name inward.
  *
@@ -87,10 +88,46 @@ function expandIpv6(raw: string): number[] | null {
   return groups;
 }
 
+/** A NAT64 prefix, as the bytes it fixes: 4, 5, 6, 7, 8 or 12 of them. */
+export type Nat64Prefix = readonly number[];
+
+/** The prefix lengths RFC 6052 section 2.2 allows. */
+const NAT64_PREFIX_LENGTHS: readonly string[] = ["32", "40", "48", "56", "64", "96"];
+
+const toBytes = (groups: readonly number[]): number[] => groups.flatMap((group) => [group >> 8, group & 0xff]);
+
+/** `2001:db8:122::/48` as a NAT64 prefix, or null when it is not one: another length, or a bit set after the prefix. */
+export function parseNat64Prefix(raw: string): Nat64Prefix | null {
+  const slash = raw.indexOf("/");
+  const length = raw.slice(slash + 1);
+  const address = raw.slice(0, slash).toLowerCase();
+  const groups = address.includes("%") ? null : expandIpv6(address);
+  if (!groups || !NAT64_PREFIX_LENGTHS.includes(length)) return null;
+  const bytes = toBytes(groups);
+  const end = Number(length) / 8;
+  return bytes.slice(end).some((byte) => byte !== 0) ? null : bytes.slice(0, end);
+}
+
+/**
+ * Does one of these prefixes hold this address, with a private or reserved IPv4
+ * address inside? The IPv4 address follows the prefix and steps over bits 64 to
+ * 71 (RFC 6052 section 2.2). What those bits hold, and what comes after the IPv4
+ * address, makes no difference.
+ */
+function carriesPrivateIpv4(groups: readonly number[], prefixes: readonly Nat64Prefix[]): boolean {
+  const bytes = toBytes(groups);
+  return prefixes.some((prefix) => {
+    if (!prefix.every((byte, i) => byte === bytes[i])) return false;
+    const carried = bytes.filter((_, i) => i >= prefix.length && i !== 8).slice(0, 4);
+    return isPrivateOrReservedIpv4(carried.join("."));
+  });
+}
+
 /** Fails closed: an address that does not expand counts as private. */
-export function isPrivateOrReservedIpv6(raw: string): boolean {
+export function isPrivateOrReservedIpv6(raw: string, nat64Prefixes: readonly Nat64Prefix[] = []): boolean {
   const groups = expandIpv6(raw.toLowerCase());
   if (!groups) return true;
+  if (carriesPrivateIpv4(groups, nat64Prefixes)) return true;
   const [g0, g1, g2, , g4, g5, g6, g7] = groups as [number, number, number, number, number, number, number, number];
   const zeroThrough = (end: number) => groups.slice(0, end).every((group) => group === 0);
   const embedded = (hi: number, lo: number) => isPrivateOrReservedIpv4(`${hi >> 8}.${hi & 0xff}.${lo >> 8}.${lo & 0xff}`);
@@ -110,10 +147,13 @@ export function isPrivateOrReservedIpv6(raw: string): boolean {
   return g0 === 0x100 && groups.slice(1, 4).every((group) => group === 0); // discard-only 100::/64
 }
 
-/** Any IP address literal, v4 or v6, brackets allowed. */
-export function isPrivateOrReservedAddress(raw: string): boolean {
+/**
+ * Any IP address literal, v4 or v6, brackets allowed. An address in one of
+ * `nat64Prefixes` is also judged by the IPv4 address inside it.
+ */
+export function isPrivateOrReservedAddress(raw: string, nat64Prefixes: readonly Nat64Prefix[] = []): boolean {
   const addr = raw.replace(/^\[/, "").replace(/]$/, "");
-  return addr.includes(":") ? isPrivateOrReservedIpv6(addr) : isPrivateOrReservedIpv4(addr);
+  return addr.includes(":") ? isPrivateOrReservedIpv6(addr, nat64Prefixes) : isPrivateOrReservedIpv4(addr);
 }
 
 /**
@@ -136,7 +176,11 @@ export type GuardResult =
  * returned addresses and nothing else. `hostname` is a name, never an IP
  * literal: client_id URLs with an IP host are refused before this is called.
  */
-export async function resolvePublicAddresses(hostname: string, resolver: HostResolver): Promise<GuardResult> {
+export async function resolvePublicAddresses(
+  hostname: string,
+  resolver: HostResolver,
+  nat64Prefixes: readonly Nat64Prefix[] = [],
+): Promise<GuardResult> {
   if (isInternalHostname(hostname)) return { ok: false, reason: "blocked" };
   let addresses: readonly ResolvedAddress[];
   try {
@@ -145,6 +189,6 @@ export async function resolvePublicAddresses(hostname: string, resolver: HostRes
     return { ok: false, reason: "unresolvable" };
   }
   if (addresses.length === 0) return { ok: false, reason: "unresolvable" };
-  if (addresses.some((entry) => isPrivateOrReservedAddress(entry.address))) return { ok: false, reason: "blocked" };
+  if (addresses.some((entry) => isPrivateOrReservedAddress(entry.address, nat64Prefixes))) return { ok: false, reason: "blocked" };
   return { ok: true, addresses: addresses.map((entry) => ({ address: entry.address, family: entry.family })) };
 }

@@ -10,6 +10,7 @@ import {
   isPrivateOrReservedAddress,
   isPrivateOrReservedIpv4,
   isPrivateOrReservedIpv6,
+  parseNat64Prefix,
   resolvePublicAddresses,
   systemResolver,
 } from "../src/ssrf.ts";
@@ -98,6 +99,88 @@ describe("address classification (safety property 1)", () => {
   });
 });
 
+/**
+ * A prefix of each length RFC 6052 allows, and one address in it for 10.1.2.3 and one for 8.8.4.4,
+ * laid out as in its section 2.2: the IPv4 bytes follow the prefix and step over bits 64 to 71.
+ * Not the documentation prefix 2001:db8::/32: the guard refuses that one in any case.
+ */
+const NAT64_CASES = [
+  { prefix: "2600:db8::/32", inner: "2600:db8:a01:203::", outer: "2600:db8:808:404::" },
+  { prefix: "2600:db8:100::/40", inner: "2600:db8:10a:102:3::", outer: "2600:db8:108:804:4::" },
+  { prefix: "2600:db8:122::/48", inner: "2600:db8:122:a01:2:300::", outer: "2600:db8:122:808:4:400::" },
+  { prefix: "2600:db8:122:300::/56", inner: "2600:db8:122:30a:1:203::", outer: "2600:db8:122:308:8:404::" },
+  { prefix: "2600:db8:122:344::/64", inner: "2600:db8:122:344:a:102:300:0", outer: "2600:db8:122:344:8:804:400:0" },
+  { prefix: "2600:db8:122:344::/96", inner: "2600:db8:122:344::10.1.2.3", outer: "2600:db8:122:344::8.8.4.4" },
+] as const;
+
+const prefixes = (...list: string[]) => list.map((raw) => parseNat64Prefix(raw)!);
+
+/** The same address, written out, with bits 64 to 71 set to `byte`. */
+function withByte8(address: string, byte: number): string {
+  const groups = address.split("::")[0]!.split(":");
+  while (groups.length < 8) groups.push("0");
+  groups[4] = ((byte << 8) | parseInt(groups[4]!, 16)).toString(16);
+  return groups.join(":");
+}
+
+describe("the network's own NAT64 prefixes", () => {
+  for (const { prefix, inner, outer } of NAT64_CASES) {
+    it(`judges an address in ${prefix} by the IPv4 address inside`, () => {
+      const named = prefixes(prefix);
+      assert.equal(isPrivateOrReservedAddress(inner, named), true, inner);
+      assert.equal(isPrivateOrReservedAddress(`[${inner.toUpperCase()}]`, named), true, inner);
+      assert.equal(isPrivateOrReservedAddress(outer, named), false, outer);
+    });
+
+    it(`treats an address in ${prefix} as any other while the prefix is not named`, () => {
+      for (const named of [undefined, [], prefixes("2600:db9::/32")]) {
+        assert.equal(isPrivateOrReservedAddress(inner, named), false, inner);
+        assert.equal(isPrivateOrReservedAddress(outer, named), false, outer);
+      }
+    });
+  }
+
+  it("steps over bits 64 to 71, whatever they hold", () => {
+    // A prefix of 96 bits fixes them, so this is for the shorter ones.
+    for (const { prefix, inner, outer } of NAT64_CASES.slice(0, 5)) {
+      for (const byte of [0x01, 0xff]) {
+        assert.equal(isPrivateOrReservedAddress(withByte8(inner, byte), prefixes(prefix)), true, withByte8(inner, byte));
+        assert.equal(isPrivateOrReservedAddress(withByte8(outer, byte), prefixes(prefix)), false, withByte8(outer, byte));
+      }
+    }
+  });
+
+  it("ignores what follows the IPv4 address", () => {
+    const named = prefixes("2600:db8::/32");
+    assert.equal(isPrivateOrReservedAddress("2600:db8:a01:203:0:808:404:1", named), true);
+    assert.equal(isPrivateOrReservedAddress("2600:db8:808:404:0:a01:203:1", named), false);
+  });
+
+  it("looks at every prefix named", () => {
+    const named = prefixes("2600:db8:122:344::/96", "2a00:1234::/32");
+    for (const ip of ["2600:db8:122:344::192.168.0.1", "2a00:1234:7f00:1::"]) assert.equal(isPrivateOrReservedAddress(ip, named), true, ip);
+    for (const ip of ["2600:db8:122:344::8.8.8.8", "2a00:1234:808:808::", "2600:db8:122:345::192.168.0.1"]) assert.equal(isPrivateOrReservedAddress(ip, named), false, ip);
+  });
+
+  it("adds to the other rules and lifts none of them", () => {
+    const named = prefixes("fd00::/32", "64:ff9b:1::/48", "64:ff9b::/96", "::/96", "2001:db8::/32");
+    for (const ip of ["fd00:0:808:808::", "64:ff9b:1:808:8:800::", "64:ff9b::10.0.0.1", "::ffff:127.0.0.1", "::1", "2001:db8:808:808::", "10.0.0.1", "not:an:address"]) {
+      assert.equal(isPrivateOrReservedAddress(ip, named), true, ip);
+    }
+    for (const ip of ["64:ff9b::8.8.8.8", "8.8.8.8", "2606:4700::1111"]) assert.equal(isPrivateOrReservedAddress(ip, named), false, ip);
+  });
+
+  it("reads a prefix in any spelling, and nothing that is not one", () => {
+    assert.deepEqual(parseNat64Prefix("2600:DB8:0:0:0:0:0:0/32"), [0x26, 0x00, 0x0d, 0xb8]);
+    for (const raw of [
+      "", "2600:db8::", "2600:db8::/", "2600:db8::/33", "2600:db8::/0", "2600:db8::/128", "2600:db8::/032", "2600:db8::/3 2", " 2600:db8::/32",
+      "2600:db8::%eth0/32", "[2600:db8::]/32", "2600:db8::1/96", "2600:db8:1::/32", "2600:db8::g/96", "10.0.0.0/32",
+    ]) {
+      assert.equal(parseNat64Prefix(raw), null, raw);
+    }
+  });
+});
+
 describe("internal host names", () => {
   it("refuses dotless names and private suffixes, trailing dots stripped", () => {
     for (const host of ["localhost", "localhost.", "metadata", "", "printer.local", "db.internal", "x.home.arpa", "a.localhost", "LOCALHOST..", "Printer.Local"]) {
@@ -124,6 +207,16 @@ describe("resolvePublicAddresses", () => {
       { address: "10.0.0.5", family: 4 },
     ]);
     assert.deepEqual(result, { ok: false, reason: "blocked" });
+  });
+
+  it("judges the answer by the NAT64 prefixes it is given", async () => {
+    const answer = (address: string) => async () => [{ address, family: 6 }];
+    const named = prefixes("2600:db8:122:344::/96");
+    const inner = "2600:db8:122:344::10.1.2.3";
+    assert.deepEqual(await resolvePublicAddresses("client.example.com", answer(inner), named), { ok: false, reason: "blocked" });
+    assert.deepEqual(await resolvePublicAddresses("client.example.com", answer(inner)), { ok: true, addresses: [{ address: inner, family: 6 }] });
+    const outer = "2600:db8:122:344::8.8.4.4";
+    assert.deepEqual(await resolvePublicAddresses("client.example.com", answer(outer), named), { ok: true, addresses: [{ address: outer, family: 6 }] });
   });
 
   it("answers unresolvable for no addresses or a resolver that throws", async () => {

@@ -253,6 +253,7 @@ Optional:
 | `tokenWrapper` | none | Routes codes and refresh tokens across deployments. See below. |
 | `rateLimiter`, `reporter`, `audit` | none | See below. |
 | `clientMetadata.resolveHost` | system resolver | The SSRF guard still checks every address. |
+| `clientMetadata.nat64Prefixes` | none | Your network's own NAT64 prefixes, like `["2001:db8:122:344::/96"]`. See safety property 1. |
 | `clientMetadata.unsafeFetchClientMetadata` | none | Replaces the guarded fetch. See safety property 1. |
 
 `claudeClients` is a named preset, never applied unless you spread it in: the hosts `claude.ai`
@@ -322,6 +323,12 @@ Each one is pinned by tests in `test/`.
    up after 5 seconds (one deadline for the lookup and the whole fetch) or 5 KB. There is no test-mode bypass: tests inject a resolver. A raw fetch is accepted
    only through `clientMetadata.unsafeFetchClientMetadata`, which skips the guard (the deadline, the
    cap and every document check still apply). Use it only when every allowed client host is yours.
+   If your network reaches IPv4 hosts through NAT64 with a prefix of its own, name the prefix in
+   `clientMetadata.nat64Prefixes`: the guard then also judges an address in it by the IPv4 address
+   inside. A prefix has to be named there to be recognised. The well-known `64:ff9b::/96` always is.
+   The setting only adds a check: an address the guard refuses anyway, such as one in
+   `64:ff9b:1::/48` or `fd00::/8`, stays refused. Each entry is an IPv6 prefix of length 32, 40, 48,
+   56, 64 or 96, at most 16 of them, and anything else is refused at startup.
 2. **Body caps are streaming.** The token request (8 KB) and the metadata document (5 KB) are read
    chunk by chunk and cut off at the first chunk that crosses the cap; a declared length over the cap
    is refused before reading.
