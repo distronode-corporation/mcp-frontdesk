@@ -13,10 +13,13 @@ import {
   MAX_FAMILY_LIFETIME_SECONDS,
   resolveConfig,
   type FrontdeskConfig,
+  type ResolvedConfig,
 } from "../src/config.ts";
+import { createContext } from "../src/context.ts";
 import { createFrontdesk } from "../src/frontdesk.ts";
 import { authorizationServerMetadataUrl, protectedResourceMetadataUrl } from "../src/discovery.ts";
 import { MemoryCodeStore, MemoryGrantStore } from "../src/memory-stores.ts";
+import type { Transport } from "../src/pinned-get.ts";
 import { harness, ISSUER, RESOURCE } from "./helpers.ts";
 
 const keys = { signingKey: async () => null, verificationKey: async () => null };
@@ -132,6 +135,13 @@ describe("resolveConfig", () => {
     ["a resource path the URL parser cannot read", { resourcePaths: ["//["] }, /absolute paths/],
     ["a code store without the tombstone methods", { codeStore: { put: async () => undefined, take: async () => null } }, /codeStore must implement put, take, markReplayed and wasReplayed/],
     ["an unknown reuse policy", { refreshTokenReuse: "ignore" }, /refreshTokenReuse must be/],
+    ["NAT64 prefixes that are not a list", { clientMetadata: { nat64Prefixes: "2600:db8::/32" } }, /clientMetadata.nat64Prefixes must be an array of non-empty strings/],
+    ["null for the NAT64 prefixes", { clientMetadata: { nat64Prefixes: null } }, /clientMetadata.nat64Prefixes must be an array of non-empty strings/],
+    ["a NAT64 prefix without a length", { clientMetadata: { nat64Prefixes: ["2600:db8::/32", "2600:db8::"] } }, /clientMetadata.nat64Prefixes entry "2600:db8::" must be/],
+    ["a NAT64 prefix of another length", { clientMetadata: { nat64Prefixes: ["2600:db8::/44"] } }, /clientMetadata.nat64Prefixes entry .* must be an IPv6 prefix of length 32, 40, 48, 56, 64 or 96/],
+    ["a NAT64 prefix with bits after its length", { clientMetadata: { nat64Prefixes: ["2600:db8:1::/32"] } }, /clientMetadata.nat64Prefixes entry .* nothing after the prefix/],
+    ["an IPv4 range as a NAT64 prefix", { clientMetadata: { nat64Prefixes: ["10.0.0.0/32"] } }, /clientMetadata.nat64Prefixes entry .* must be an IPv6 prefix/],
+    ["more than 16 NAT64 prefixes", { clientMetadata: { nat64Prefixes: Array<string>(17).fill("2600:db8::/32") } }, /clientMetadata.nat64Prefixes must have at most 16 entries/],
     ["no key provider", { keys: undefined }, /keys is required/],
     ["no code store", { codeStore: null }, /codeStore is required/],
     ["no grant store", { grantStore: undefined }, /grantStore is required/],
@@ -144,6 +154,21 @@ describe("resolveConfig", () => {
       );
     });
   }
+
+  it("takes up to 16 NAT64 prefixes, and none when the setting is left out", () => {
+    const nat64Prefixes = Array.from({ length: 16 }, (_, i) => `2600:db8:${i.toString(16)}::/48`);
+    assert.deepEqual(resolveConfig({ ...base, clientMetadata: { nat64Prefixes } }).nat64Prefixes, nat64Prefixes);
+    for (const clientMetadata of [undefined, {}, { nat64Prefixes: [] }]) {
+      assert.deepEqual(resolveConfig({ ...base, ...(clientMetadata ? { clientMetadata } : {}) }).nat64Prefixes, []);
+    }
+  });
+
+  it("takes a resolved config without NAT64 prefixes, as one built before there was such a setting", () => {
+    const { nat64Prefixes, ...earlier } = resolveConfig(base);
+    assert.deepEqual(nat64Prefixes, []);
+    const resolved: ResolvedConfig = earlier;
+    assert.doesNotThrow(() => createContext(base, resolved));
+  });
 
   it("refuses no config at all", () => {
     assert.throws(() => resolveConfig(null as never), /a config object is required/);
@@ -242,5 +267,25 @@ describe("the default client metadata fetch", () => {
     const fd = createFrontdesk({ ...base, clientIdHosts: ["client.localhost"] });
     const check = await fd.checkAuthorizeRequest({ client_id: "https://client.localhost/m.json" });
     assert.deepEqual(check, { ok: false, kind: "page", error: "invalid_client" });
+  });
+
+  it("gives the guard the NAT64 prefixes of the config", async () => {
+    let connections = 0;
+    const transport: Transport = {
+      port: 0,
+      request: () => {
+        connections += 1;
+        throw new Error("no connection in this test");
+      },
+    };
+    const fetchWith = async (nat64Prefixes: string[] | undefined) => {
+      const resolveHost = async () => [{ address: "2600:db8:122:344::10.1.2.3", family: 6 }];
+      const config: FrontdeskConfig = { ...base, clientMetadata: { resolveHost, ...(nat64Prefixes ? { nat64Prefixes } : {}) } };
+      return createContext(config, resolveConfig(config), transport).clientMetadata.fetch("https://client.example.com/m.json");
+    };
+    assert.deepEqual(await fetchWith(["2600:db8:122:344::/96"]), { ok: false, reason: "blocked" });
+    assert.equal(connections, 0);
+    await assert.rejects(fetchWith(undefined), /no connection in this test/);
+    assert.equal(connections, 1);
   });
 });

@@ -25,7 +25,7 @@
 import { isRecord } from "./encoding.ts";
 import { isJsonMediaType, pinnedGet, type PinnedGetResult, type Transport } from "./pinned-get.ts";
 import { readCapped } from "./read-capped.ts";
-import { resolvePublicAddresses, type HostResolver } from "./ssrf.ts";
+import { resolvePublicAddresses, type HostResolver, type Nat64Prefix } from "./ssrf.ts";
 
 /** Wall-clock budget for the whole fetch, body included. */
 export const CLIENT_METADATA_TIMEOUT_MS = 5_000;
@@ -107,6 +107,8 @@ export interface ClientMetadataOptions {
   /** Is this URI one a document may list? (client-policy.ts `isAllowedRedirectUri`, configured.) */
   isAllowedRedirectUri: (uri: string) => boolean;
   resolveHost: HostResolver;
+  /** The network's own NAT64 prefixes, for the guard. */
+  nat64Prefixes?: readonly Nat64Prefix[];
   unsafeFetch: ((url: string, init: { signal: AbortSignal }) => Promise<Response>) | undefined;
   now: () => number;
   /** Internal, for the package's own tests. */
@@ -175,7 +177,7 @@ export class ClientMetadataFetcher {
 
   async #guardedGet(clientId: string, signal: AbortSignal): Promise<FetchOutcome> {
     const url = new URL(clientId);
-    const guard = await resolvePublicAddresses(url.hostname, this.#options.resolveHost);
+    const guard = await resolvePublicAddresses(url.hostname, this.#options.resolveHost, this.#options.nat64Prefixes);
     if (!guard.ok) return { ok: false, reason: guard.reason === "blocked" ? "blocked" : "unreachable" };
     // A lookup that answered after the deadline finds the signal aborted, and pinnedGet starts nothing.
     return pinnedGet(url, guard.addresses, { signal, maxBytes: CLIENT_METADATA_MAX_BYTES }, this.#options.transport);

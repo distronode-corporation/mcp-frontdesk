@@ -10,7 +10,7 @@ import { ClientMetadataFetcher } from "./client-metadata.ts";
 import { isAllowedRedirectUri } from "./client-policy.ts";
 import type { AuditEvent, FrontdeskConfig, ResolvedConfig } from "./config.ts";
 import type { Transport } from "./pinned-get.ts";
-import { systemResolver } from "./ssrf.ts";
+import { parseNat64Prefix, systemResolver } from "./ssrf.ts";
 
 export interface Context {
   config: ResolvedConfig;
@@ -36,6 +36,7 @@ export function createContext(hooks: FrontdeskConfig, config: ResolvedConfig, tr
     clientMetadata: new ClientMetadataFetcher({
       isAllowedRedirectUri: (uri) => isAllowedRedirectUri(uri, config.redirectUris, config.allowLoopbackRedirects),
       resolveHost: hooks.clientMetadata?.resolveHost ?? systemResolver,
+      nat64Prefixes: (config.nat64Prefixes ?? []).map((prefix) => parseNat64Prefix(prefix)!),
       unsafeFetch: hooks.clientMetadata?.unsafeFetchClientMetadata,
       now: config.now,
       transport,

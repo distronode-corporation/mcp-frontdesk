@@ -10,7 +10,7 @@
  * lifetimes, `maxFamilyLifetimeSeconds`, `refreshTokenReuse`; see SPEC.md).
  */
 import { isValidClientIdUrl } from "./client-metadata.ts";
-import type { HostResolver } from "./ssrf.ts";
+import { parseNat64Prefix, type HostResolver } from "./ssrf.ts";
 import type { KeyProvider } from "./keys.ts";
 import type { CodeStore, GrantContext, GrantStore } from "./stores.ts";
 
@@ -158,6 +158,14 @@ export interface FrontdeskConfig {
     /** Replaces the system resolver (the SSRF guard still checks every address). */
     resolveHost?: HostResolver;
     /**
+     * The NAT64 prefixes of the network the server runs in, when it uses its
+     * own: `["2001:db8:122:344::/96"]`. An address in one of them is also judged
+     * by the IPv4 address inside it. A prefix has to be named here to be
+     * recognised; the well-known `64:ff9b::/96` always is. Each is an IPv6
+     * prefix of length 32, 40, 48, 56, 64 or 96 (RFC 6052). At most 16.
+     */
+    nat64Prefixes?: readonly string[];
+    /**
      * Replaces the guarded fetch entirely. The SSRF guard does NOT run: use it
      * only where every client_id host is trusted, or in tests. The deadline,
      * the 5 KB cap and every document check still apply.
@@ -183,6 +191,8 @@ export interface ResolvedConfig {
   redirectUris: readonly string[];
   allowLoopbackRedirects: boolean;
   allowedOrigins: readonly string[];
+  /** Left out is none, as in a config resolved before there was such a setting. */
+  nat64Prefixes?: readonly string[];
   codeTtlSeconds: number;
   accessTtlSeconds: number;
   refreshTtlSeconds: number;
@@ -205,6 +215,8 @@ export const DEFAULT_MAX_FAMILY_LIFETIME_SECONDS = 30 * 24 * 60 * 60;
  * cap keeps every expiry computed from it far inside what a Date can hold.
  */
 export const MAX_FAMILY_LIFETIME_SECONDS = 365 * 24 * 60 * 60;
+
+const MAX_NAT64_PREFIXES = 16;
 
 /** RFC 6749 section 3.3 scope-token. */
 const SCOPE_TOKEN = /^[\x21\x23-\x5b\x5d-\x7e]+$/;
@@ -347,6 +359,15 @@ export function resolveConfig(config: FrontdeskConfig): ResolvedConfig {
     if (parseUrl("allowedOrigins entry", origin).origin !== origin) fail(`allowed origin ${origin} must be an origin`);
   }
 
+  const ownPrefixes = config.clientMetadata?.nat64Prefixes;
+  const nat64Prefixes = ownPrefixes === undefined ? [] : stringList("clientMetadata.nat64Prefixes", ownPrefixes, true);
+  if (nat64Prefixes.length > MAX_NAT64_PREFIXES) fail(`clientMetadata.nat64Prefixes must have at most ${MAX_NAT64_PREFIXES} entries`);
+  for (const prefix of nat64Prefixes) {
+    if (!parseNat64Prefix(prefix)) {
+      fail(`clientMetadata.nat64Prefixes entry "${prefix}" must be an IPv6 prefix of length 32, 40, 48, 56, 64 or 96 with nothing after the prefix, like 2001:db8:122:344::/96`);
+    }
+  }
+
   if (config.refreshTokenReuse !== undefined && config.refreshTokenReuse !== "revoke-family" && config.refreshTokenReuse !== "refuse") {
     fail('refreshTokenReuse must be "revoke-family" or "refuse"');
   }
@@ -378,6 +399,7 @@ export function resolveConfig(config: FrontdeskConfig): ResolvedConfig {
     redirectUris,
     allowLoopbackRedirects,
     allowedOrigins,
+    nat64Prefixes,
     codeTtlSeconds: ttl("authorizationCode", config.ttl?.authorizationCode, DEFAULT_TTL.authorizationCode),
     accessTtlSeconds: ttl("accessToken", config.ttl?.accessToken, DEFAULT_TTL.accessToken),
     refreshTtlSeconds: ttl("refreshToken", config.ttl?.refreshToken, DEFAULT_TTL.refreshToken),

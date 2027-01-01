@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `clientMetadata.nat64Prefixes` names the NAT64 prefixes of your own network. Set it when the
+  server reaches IPv4 hosts through NAT64 with a prefix other than the well-known `64:ff9b::/96`.
+  The client metadata fetch then also judges an address in such a prefix by the IPv4 address inside.
+  Without the setting nothing changes.
+
 ### Changed
 
 - Development tools: minimatch 11.0.26 and glob 15.0.14. They come with c8, which measures the
